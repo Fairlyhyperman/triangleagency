@@ -1,14 +1,14 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div style="height: 100%">
   <nav class="flexrow tabbed round" data-group="primary" id="anomaly-tabs">
-    <ul>
-      <li data-tab="notes">{{localize "TA.Notes"}}</li>
-      <li data-tab="chaos" style="{{#if (eq system.type "minor")}}display: none;{{/if}}">{{localize "TA.ChaosEffects"}}</li>
-      <li data-tab="anomaly">{{localize "TYPES.Actor.Anomaly"}}</li>
+    <ul class="tabs">
+      <li class="{{#if (eq tabs.primary "notes")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="notes">{{localize "TA.Notes"}}</li>
+      <li class="{{#if (eq tabs.primary "chaos")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="chaos" style="{{#if (eq system.type "minor")}}display: none;{{/if}}">{{localize "TA.ChaosEffects"}}</li>
+      <li class="{{#if (eq tabs.primary "anomaly")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="anomaly">{{localize "TYPES.Actor.Anomaly"}}</li>
     </ul>
   </nav>
 
   <div class="tab-content flexrow manilla-folder" style="height: 93%">
-      <div class="tab active" data-group="primary" data-tab="anomaly">
+      <div class="tab{{#if (eq tabs.primary "anomaly")}} active{{/if}}" data-group="primary" data-tab="anomaly">
         <div class="anomaly-container">
 
           <div class="anomaly-image">
@@ -18,7 +18,7 @@
             <div class="td" style="padding: 2px; width: 160px">
               <div class="characterImage color-background-white"
                 style="display: flex; padding: 5px; border: 1px solid darkslategrey; width: 150px; height: 198px; justify-content: center; align-items: center;">
-                <img src="{{actor.img}}" {{#if editable}}data-edit="img"{{/if}} title="{{localize "TA.PictureOf"}} {{actor.name}}"
+                <img src="{{actor.img}}" {{#if editable}}data-action="editImage" data-edit="img"{{/if}} title="{{localize "TA.PictureOf"}} {{actor.name}}"
                   style="cursor: pointer; width: auto; height: auto; max-width: 138px; max-height: 185px; border: none"/>
               </div>
             </div>
@@ -29,8 +29,8 @@
               <div style="float: right; margin: 0; padding: 0">
                 {{#if editable}}
                 <div style="display: grid; grid-template-columns: auto auto; gap: 5px">
-                  <img class="AnomalyType" src="systems/triangleagency/assets/icons/anomaly-major{{type-major-status}}.png" data-type="major" title="{{localize "TYPES.Actor.Anomaly"}}" style="border: none; width: 20px; cursor: pointer"/>
-                  <img class="AnomalyType" src="systems/triangleagency/assets/icons/anomaly-minor{{type-minor-status}}.png" data-type="minor" title="{{localize "TA.MinorAnomaly"}}" style="border: none; width: 15px; cursor: pointer"/>
+                  <img data-action="setType" src="systems/triangleagency/assets/icons/anomaly-major{{type-major-status}}.png" data-type="major" title="{{localize "TYPES.Actor.Anomaly"}}" style="border: none; width: 20px; cursor: pointer"/>
+                  <img data-action="setType" src="systems/triangleagency/assets/icons/anomaly-minor{{type-minor-status}}.png" data-type="minor" title="{{localize "TA.MinorAnomaly"}}" style="border: none; width: 15px; cursor: pointer"/>
                 </div>
                 {{else}}
                 <img src="systems/triangleagency/assets/icons/anomaly-{{system.type}}-select.png" title="{{type-name}}"
@@ -100,9 +100,9 @@
                             min="1" max="5" maxLength="1" oninput="this.value=this.value.slice(0,this.maxLength)"
                             style="width: 30px; margin-left: 2px; text-align: center; border: none"/>                      
                       {{else}}
-                        <span id="stabilityTrack" style="vertical-align: middle; margin: 2px 0 0 10px">
+                        <span style="vertical-align: middle; margin: 2px 0 0 10px">
                           {{#each extra.stabilityTrack}}
-                            <i data-id={{@index}} data-type="set" data-checked={{this}} class="fa-solid fa-circle fa-sm"
+                            <i data-action="setStability" data-id="{{@index}}" class="fa-solid fa-circle fa-sm"
                               style="cursor: pointer; color: {{ifThen this "#C8202F" "lightgrey"}};">
                             </i>
                           {{/each}}
@@ -171,12 +171,11 @@
         </div>
       </div>
 
-      <div class="tab" data-group="primary" data-tab="chaos" style='font-family: "Articulat CF Normal"; font-size: 11pt;'>
+      <div class="tab{{#if (eq tabs.primary "chaos")}} active{{/if}}" data-group="primary" data-tab="chaos" style='font-family: "Articulat CF Normal"; font-size: 11pt;'>
         <div style="display: grid; grid-template-columns: 200px auto; gap: 10px">
           <div class="color-background-white" style="border: 1px solid #2752A2; border-radius: 5px; height: 445px">
             {{#if editable}}
-              <div id="chaos-effect-add"
-                class="color-white"
+              <div class="color-white" data-action="addChaosEffect"
                 style="background-color: #228B22; padding: 5px 2px 5px 4px; border: 1.5px solid #228B22; cursor: pointer; text-align: center;">
                 {{localize "TA.AnomalyAddChaosEffect"}}
               </div>
@@ -192,9 +191,9 @@
 
             <div id="chaosEffects" style="margin-top: 5px">
               <nav class="flexrow sidenav chaos-nav" data-group="chaos" id="chaos-tabs">
-                <ul style="list-style-type: none; padding: 0; margin: 0 0 0 5px; font-size: 0.95em">
+                <ul class="tabs" style="list-style-type: none; padding: 0; margin: 0 0 0 5px; font-size: 0.95em">
                 {{#each extra.chaosEffects}}
-                  <li data-tab="{{this.id}}" style="padding: 5px 0; cursor: pointer">
+                  <li class="{{#if this.active}}active{{/if}}" data-action="tab" data-group="chaos" data-tab="{{this.id}}" style="padding: 5px 0; cursor: pointer">
                     <div style="display: grid; grid-template-columns: 16px 16px auto; gap: 2px; {{#unless this.available}}color: #c0c0c0{{/unless}}">
                       <img src="systems/triangleagency/assets/icons/chaos{{#unless this.available}}-grey{{/unless}}.png" style="width: 15px; border: none"/>
                       <div>{{this.cost}}</div>
@@ -209,7 +208,7 @@
 
           <div class="chaos-content flexrow color-background-white" style="border: 1px solid #2752A2; border-radius: 5px; padding: 5px">
             {{#each extra.chaosEffects}}
-            <div class="tab" data-group="chaos" data-tab="{{this.id}}" style="padding: 5px; font-size: 10pt">
+            <div class="tab{{#if this.active}} active{{/if}}" data-group="chaos" data-tab="{{this.id}}" style="padding: 5px; font-size: 10pt">
               <div style="display: grid; grid-template-columns: auto 100px; font-size: 1.3em">
                 <div class="articulat-bold">
                   {{#if ../editable}}
@@ -219,8 +218,8 @@
                   {{/if}}
                 </div>
                 <div style="text-align: right; cursor: pointer">
-                  <span class="chaos-effect-activate"
-                    data-id="{{this.id}}" data-cost="{{this.cost}}" data-available="{{this.available}}"
+                  <span {{#unless ../editable}}data-action="activateChaosEffect"{{/unless}}
+                    data-id="{{this.id}}" data-cost="{{this.cost}}"
                     style="{{#if ../editable}}cursor: default;{{/if}}">
                     <img src="systems/triangleagency/assets/icons/chaos.png" style="display: inline-block; margin-top: -3px; width: 20px; vertical-align: middle; border: none"/>
                     {{#if ../editable}}
@@ -240,7 +239,7 @@
                   </span>
                   {{#if ../editable}}
                   <span style="padding-left: 5px">
-                    <i data-id="{{this.id}}" class="chaos-effect-delete fa-solid fa-trash-can" title="{{localize "TA.Action.Delete"}}" style="color: #7a7971"></i>
+                    <i data-action="deleteChaosEffect" data-id="{{this.id}}" class="fa-solid fa-trash-can" title="{{localize "TA.Action.Delete"}}" style="color: #7a7971"></i>
                   </span>
                   {{/if}}
                 </div>
@@ -258,16 +257,12 @@
         </div>
       </div>
 
-      <div class="tab notes" data-group="primary" data-tab="notes">
+      <div class="tab notes{{#if (eq tabs.primary "notes")}} active{{/if}}" data-group="primary" data-tab="notes">
         <div class="articulat" style="height: 99%; width: 100%;">
-          {{editor
-          system.notes
-          target="system.notes"
-          engine="prosemirror"
-          button=true
-          editable=true
-          }}
+          <prose-mirror name="system.notes" value="{{system.notes}}" data-document-uuid="{{actor.uuid}}" toggled>
+            {{{enrichedNotes}}}
+          </prose-mirror>
         </div>
       </div>
   </div>
-</form>
+</div>

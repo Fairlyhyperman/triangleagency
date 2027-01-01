@@ -1,108 +1,86 @@
-export class JournalEntryPlaywallSheet extends foundry.appv1.sheets.JournalSheet {
-  static _warnedAppV1 = true;
+const { JournalEntrySheet } = foundry.applications.sheets.journal;
 
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      template: "systems/triangleagency/templates/journal-sheet.hbs",
+export class JournalEntryPlaywallSheet extends JournalEntrySheet {
+  static DEFAULT_OPTIONS = {
+    classes: ["playwallJournal", "themed", "theme-light"],
+    position: {
       width: 1000,
-      height: 800,
-      resizable: false,
-    });
+      height: 800
+    },
+    window: {
+      resizable: false
+    },
+    actions: {
+      createPlaywall: JournalEntryPlaywallSheet._onCreatePlaywall
+    },
+    sheetConfig: false
+  };
+
+  static PARTS = {
+    sidebar: {
+      template: "systems/triangleagency/templates/journal-sheet.hbs",
+      scrollable: [".toc"]
+    },
+    pages: super.PARTS.pages
+  };
+
+  /**
+   * Is this the journal selected as the playwall?
+   * @type {boolean}
+   */
+  get isPlaywall() {
+    return this.entry.id === game.settings.get("triangleagency", "playwall");
   }
 
   /** @inheritDoc */
-  async _renderOuter() {
-    const html = await super._renderOuter();
-    game.ta.helpers.taHelper.adjustHeaderButtons(html, false);
-    return html;
+  async _prepareSidebarContext(context, options) {
+    await super._prepareSidebarContext(context, options);
+    context.isGM = game.user.isGM;
+    context.showPlaywallButton = this.isPlaywall || (game.settings.get("triangleagency", "playwall") == null);
   }
 
-  /** @override */
-  async getData(options) {
-    const context = super.getData(options);
-    const data = this.data;
+  /** @inheritDoc */
+  _preparePageData() {
+    let pages = Object.values(super._preparePageData());
+    for (const page of pages) {
+      const { code, aspect } = this.entry.pages.get(page.id).system;
+      Object.assign(page, { code, aspect });
+    }
 
-    foundry.utils.mergeObject(context, {
-      isGM: game.user.isGM
-    });
-
-    // is this the playwall journal?
-    const playwall = game.settings.get("triangleagency", "playwall");
-    context.showPlaywallButton = (playwall == null || this.object.id == playwall);
-
-    //console.log(context)
-
-    return context;
-  }
-
-  
-  /**
-   * Prepare pages for display.
-   * @returns {JournalEntryPage[]}  The sorted list of pages.
-   * @protected
-   * @override
-   */
-  _getPageData() {
-    const _pageData = super._getPageData();
-    let filtered = [];
-    if (this.document.id == game.settings.get("triangleagency", "playwall")) {
-      if (game.user.isGM) {
-        filtered = _pageData;
+    // players only see the playwall pages which their agent has unlocked
+    if (this.isPlaywall) {
+      if (!game.user.isGM) {
+        const agent = game.user.character?.type === "Agent" ? game.user.character : null;
+        const active = agent?.system.allPlaywall || [];
+        pages = pages.filter(page => active.includes(page.code));
       }
-      else if (game.user.character && game.user.character.type == "Agent") {
-        const active = game.user.character.system.allPlaywall || [];
-        for (const page of _pageData) {
-          if (active.includes(page.system.code)) {
-            filtered.push(page);
-          }
-        }
-      }
-  
-      filtered.sort((a, b) => (a.system.code || "").localeCompare((b.system.code || "")));
-    }
-    else {
-      filtered = _pageData;
+      pages.sort((a, b) => (a.code || "").localeCompare(b.code || ""));
     }
 
-    return filtered;
+    return Object.fromEntries(pages.map((page, index) => {
+      page.number = index;
+      return [page.id, page];
+    }));
   }
 
-
-  _getEntryContextOptions() {
-    let menu = super._getEntryContextOptions();
-    /*
-    const anachronometerId = game.settings.get('tnt', 'anachronometer');
-    if (this.object._id == anachronometerId) {
-      menu = menu.filter((option) => option.name != 'SIDEBAR.Edit');
-    }
-    */
-    return menu;
+  /** @inheritDoc */
+  async _prepareTableOfContents() {
+    // the playwall is sorted by code, regardless of the categories
+    if (this.isPlaywall) { return Object.values(this._pages) }
+    return super._prepareTableOfContents();
   }
 
-
-  /**
-   * Update child views inside the main sheet.
-   * @returns {Promise<void>}
-   * @protected
-   */
-  async _renderPageViews() {
-    return super._renderPageViews();
+  /** @inheritDoc */
+  _onRevealSecret(event) {
+    const { pageId } = event.target.closest("[data-page-id]")?.dataset ?? {};
+    const page = this.entry.pages.get(pageId);
+    if (page?.type !== "Playwall") { return super._onRevealSecret(event) }
+    page.update({"system.content": event.target.toggleRevealed(page.system.content)});
   }
 
-  /* -------------------------------------------- */
-  /*  Event Handlers                              */
-  /* -------------------------------------------- */
-
-  /** @inheritdoc */
-  activateListeners(html) {
-    super.activateListeners(html);
-    html.find('.create[data-action="createPlaywall"]').click(this._listenAddPlaywall.bind(this));
-  }
-
-  async _listenAddPlaywall(event) {
-    event.preventDefault();
-    const target = $(event.target);
-    const page = (await this.document.addPlaywall("333", "Playwall"))[0];
-    page.sheet.render(true, {editable: true});
+  /** @this {JournalEntryPlaywallSheet} */
+  static async _onCreatePlaywall(event, target) {
+    const page = (await this.entry.addPlaywall("333", "Playwall"))[0];
+    page.sheet.render({ force: true });
   }
 }

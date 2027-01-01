@@ -1,36 +1,37 @@
-export class taActorAnomalySheet extends foundry.appv1.sheets.ActorSheet {
-  static _warnedAppV1 = true;
+import { taActorSheet } from "./actor-sheet.js";
+
+export class taActorAnomalySheet extends taActorSheet {
+  static DEFAULT_OPTIONS = {
+    position: {
+      height: 550
+    },
+    actions: {
+      pinToGM: taActorAnomalySheet._onPinToGM,
+      setType: taActorAnomalySheet._onSetType,
+      setStability: taActorAnomalySheet._onSetStability,
+      addChaosEffect: taActorAnomalySheet._onAddChaosEffect,
+      activateChaosEffect: taActorAnomalySheet._onActivateChaosEffect,
+      deleteChaosEffect: taActorAnomalySheet._onDeleteChaosEffect
+    }
+  };
+
+  static LOCKABLE = true;
+
+  static PARTS = {
+    form: {
+      template: "systems/triangleagency/templates/actor-anomaly-sheet.hbs"
+    }
+  };
 
   /** @override */
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["triangleagency", "sheet", "actor"],
-      width: 800,
-      height: 548,
-      resizable: false,
-      tabs: [
-        { navSelector: ".tabbed", contentSelector: ".tab-content", initial: "anomaly" },
-        { navSelector: ".chaos-nav", contentSelector: ".chaos-content", initial: "" }
-      ],
-    });
-  }
+  tabGroups = {
+    primary: "anomaly"
+  };
 
-  /** @override */
-  get template() {
-    return "systems/triangleagency/templates/actor-anomaly-sheet.hbs";
-  }
-
-  /** @override */
-  async getData(options) {
+  /** @inheritDoc */
+  async _prepareContext(options) {
+    const context = await super._prepareContext(options);
     const data = this.actor.system;
-
-    const context = super.getData(options);
-    foundry.utils.mergeObject(context, {
-      system: this.actor.system,
-      //config: CONFIG.TA,
-      extra: this.actor.extra || {},
-      editable: !this.actor.system.lock
-    });
 
     context["domain-status"] = this.actor.name + " " + game.i18n.localize(
       data.indomain ? "TA.AnomalyDomainStatusIn" : "TA.AnomalyDomainStatusOut"
@@ -49,99 +50,78 @@ export class taActorAnomalySheet extends foundry.appv1.sheets.ActorSheet {
         break;
     }
 
-    const availableChaos = Number(game.settings.get("triangleagency", "chaos") || 0);
-    const effects = [];
-    if (context.system.chaosEffects) {
-    Object.entries(context.system.chaosEffects).forEach(([key, effect]) => {
-      let cost = Number(effect.cost);
-      if (data.indomain && !context.editable) {
-        cost = cost <= 3 ? 0 : Math.ceil(cost / 3);
-      }
-      effects.push({
-        id: key,
-        name: effect.name,
-        cost: cost,
-        description: effect.description,
-        available: cost <= availableChaos || context.editable
-      });
-    });
-    }
-    effects.sort((a,b) => (a.cost - b.cost || a.name.localeCompare(b.name)));
-    context.extra.chaosEffects = effects;
+    context.extra.chaosEffects = this._prepareChaosEffects(context.editable);
 
-    context.extra["stabilityTrack"] = [];
+    context.extra.stabilityTrack = [];
     for (let i = 1; i <= data.stability; i++) {
-      context.extra.stabilityTrack.push(
-        i <= data.currentStability ? true : false
-      );
+      context.extra.stabilityTrack.push(i <= data.currentStability);
     }
 
-    //console.log(context);
+    context.enrichedNotes = await this._enrich(data.notes);
 
     return context;
   }
 
-  /** @override **/
-  setPosition(options = {}) {
-    const position = super.setPosition(options);
-    const sheetBody = this.element.find('.sheet-body');
-    const bodyHeight = position.height + 100;
-    sheetBody.css('height', bodyHeight);
-    return position;
+  /**
+   * Chaos effects sorted by cost, with the cost reduced while the anomaly is in its domain
+   * @param {boolean} editable
+   * @returns {object[]}
+   */
+  _prepareChaosEffects(editable) {
+    const data = this.actor.system;
+    const availableChaos = Number(game.settings.get("triangleagency", "chaos") || 0);
+
+    const effects = Object.entries(data.chaosEffects ?? {}).map(([id, effect]) => {
+      let cost = Number(effect.cost);
+      if (data.indomain && !editable) {
+        cost = cost <= 3 ? 0 : Math.ceil(cost / 3);
+      }
+      return {
+        id: id,
+        name: effect.name,
+        cost: cost,
+        description: effect.description,
+        available: cost <= availableChaos || editable
+      };
+    });
+    effects.sort((a, b) => (a.cost - b.cost || a.name.localeCompare(b.name)));
+
+    // keep the selected effect between renders, default to the first one
+    if (!effects.some(effect => effect.id === this.tabGroups.chaos)) {
+      this.tabGroups.chaos = effects[0]?.id ?? null;
+    }
+    for (const effect of effects) {
+      effect.active = effect.id === this.tabGroups.chaos;
+    }
+
+    return effects;
   }
 
   /** @inheritDoc */
-  async _renderOuter() {
-    const html = await super._renderOuter();
-    game.ta.helpers.taHelper.adjustHeaderButtons(html, true, this);
-
-    // add extra buttons
-    const header = html[0].querySelector(".window-header");
-    const parser = new DOMParser();
-
-    let edit = '<a class="control pintogmscreen" data-tooltip="' + game.i18n.localize("TA.GM.PinToScreen") +
-      '"><i class="fa-solid fa-thumbtack"></i></a>';
-    edit = (parser.parseFromString(edit, 'text/html')).body.firstChild;
-    edit.addEventListener("click", this._listenPinToGM.bind(this));
-    edit.addEventListener("dblclick", event => event.stopPropagation());
-    let firstButton = header.querySelector(".header-button");
-    firstButton?.insertAdjacentElement("beforebegin", edit);
-
-    if (!game.ta.settings.transparentWindow) {
-      html.find(".window-content").css("background", game.ta.settings.solidWindowColor)
-    }
-
-    return html;
-  }
-  
-  
-  /** @override */
-  async close(options={}) {
-    await super.close(options);
-    if (game.user.isGM && !this.actor.system.lock) {
-      this.actor.update({"system.lock": true});
+  async _onRender(context, options) {
+    await super._onRender(context, options);
+    for (const input of this.element.querySelectorAll(".indomain")) {
+      input.addEventListener("change", this._onSetInDomain.bind(this));
     }
   }
 
-
-  /** @override */
-  activateListeners(html) {
-    super.activateListeners(html);
-    html.find(".indomain").change(this._listenSetInDomain.bind(this));
-    html.find(".chaos-effect-activate").click(this._listenActivateChaosEffect.bind(this));
-
-    // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) return;
-    html.find(".AnomalyType").click(this._listenSetAnomalyType.bind(this));
-    html.find("#stabilityTrack").click(this._listenSetCurrentStability.bind(this));
-    html.find("#stability").change(this._listenSetCurrentStability.bind(this));
-    html.find(".chaos-effect-delete").click(this._listenDeleteChaosEffect.bind(this));
-    html.find("#chaos-effect-add").click(this._listenAddChaosEffect.bind(this));
+  /** @inheritDoc */
+  _getFrameButtons(options) {
+    const buttons = super._getFrameButtons(options);
+    if (game.user.isGM) {
+      // next to the lock button
+      const index = buttons.findIndex(button => button.action === "toggleLock") + 1;
+      buttons.splice(index, 0, {
+        icon: "fa-solid fa-thumbtack",
+        label: "TA.GM.PinToScreen",
+        action: "pinToGM"
+      });
+    }
+    return buttons;
   }
 
-
-  async _listenPinToGM(event) {
-    event.preventDefault();
+  /** @this {taActorAnomalySheet} */
+  static async _onPinToGM(event, target) {
     const data = game.ta.helpers.taHelper.getGMScreenData();
     data.antagonists[this.actor.id] = {
       name: this.actor.name,
@@ -150,32 +130,47 @@ export class taActorAnomalySheet extends foundry.appv1.sheets.ActorSheet {
     game.ta.helpers.taHelper.setGMScreenData(data);
   }
 
+  /** @this {taActorAnomalySheet} */
+  static async _onSetType(event, target) {
+    if (!this.isEditable) { return }
 
-  async _listenAddChaosEffect(event) {
-    event.preventDefault();
-    if (this.actor.system.lock) { return }
-
-    const update = {};
-    const id = foundry.utils.randomID();
-    update["system.chaosEffects." + id] = {
-      "name": "New Chaos Effect",
-      "cost": 1,
-      "description": "Description goes here"
-    };
-    this.actor.update(update);
+    const type = target.dataset.type;
+    if (type != this.actor.system.type) {
+      await this.actor.update({"system.type": type});
+    }
   }
 
+  /** @this {taActorAnomalySheet} */
+  static async _onSetStability(event, target) {
+    if (!this.isEditable) { return }
 
-  async _listenActivateChaosEffect(event) {
-    event.preventDefault();
+    let value = Number(target.dataset.id) + 1;
+    if (value == this.actor.system.currentStability) { value -= 1; }
+    await this.actor.update({"system.currentStability": value});
+  }
+
+  /** @this {taActorAnomalySheet} */
+  static async _onAddChaosEffect(event, target) {
+    if (!this.isEditable || this.actor.system.lock) { return }
+
+    await this.actor.update({
+      ["system.chaosEffects." + foundry.utils.randomID()]: {
+        "name": "New Chaos Effect",
+        "cost": 1,
+        "description": "Description goes here"
+      }
+    });
+  }
+
+  /** @this {taActorAnomalySheet} */
+  static async _onActivateChaosEffect(event, target) {
     if (!this.actor.system.lock) { return }
-    
-    const target = event.currentTarget;
+
     const cost = Number(target.dataset.cost);
-    let currentChaos = Number(game.settings.get("triangleagency", "chaos") || 0);
+    const currentChaos = Number(game.settings.get("triangleagency", "chaos") || 0);
     if (cost > currentChaos) { return }
 
-    const effect = this.actor.system.chaosEffects[event.currentTarget.dataset.id];
+    const effect = this.actor.system.chaosEffects[target.dataset.id];
 
     const speaker = this.actor.system.hideName ? ChatMessage.getSpeaker({ alias: game.i18n.localize("TYPES.Actor.Anomaly") }) : ChatMessage.getSpeaker({ actor: this.actor });
 
@@ -195,15 +190,12 @@ export class taActorAnomalySheet extends foundry.appv1.sheets.ActorSheet {
       },
     });
 
-    currentChaos -= cost;
-    game.ta.applications.agencyOs.setChaos(currentChaos);
+    game.ta.applications.agencyOs.setChaos(currentChaos - cost);
   }
 
-
-  async _listenDeleteChaosEffect(event) {
-    event.preventDefault();
-
-    const target = event.target;
+  /** @this {taActorAnomalySheet} */
+  static async _onDeleteChaosEffect(event, target) {
+    if (!this.isEditable) { return }
 
     const proceed = await foundry.applications.api.DialogV2.confirm({
       window: { title: game.i18n.localize("TA.Dialog.Confirm.Header") },
@@ -213,82 +205,32 @@ export class taActorAnomalySheet extends foundry.appv1.sheets.ActorSheet {
     });
 
     if (proceed) {
-      const updates = {};
-      updates["system.chaosEffects." + target.dataset.id] = new foundry.data.operators.ForcedDeletion();
-      this.actor.update(updates);
-    };
+      await this.actor.update({
+        ["system.chaosEffects." + target.dataset.id]: new foundry.data.operators.ForcedDeletion()
+      });
+    }
   }
 
-
-  async _listenSetInDomain(event) {
-    event.preventDefault();
+  async _onSetInDomain(event) {
+    // not part of the form, the sheet must not be submitted
     event.stopPropagation();
-    this.actor.update({"system.indomain": event.target.checked});
+    await this.actor.update({"system.indomain": event.target.checked});
   }
 
+  /** @override */
+  async _onDropItem(event, item) {
+    if (!this.isEditable || this.actor.system.lock || item.type !== "ChaosEffect") { return null }
 
-  async _listenSheetEditToggle(event) {
-    document.activeElement.blur();
-    event.preventDefault();
-    event.stopPropagation();
+    // only one of each effect
+    if (item.id in this.actor.system.chaosEffects) { return null }
 
-    this.element.find("#toggle-edit-status")
-      .removeClass(this.actor.system.lock ? "fa-lock" : "fa-lock-open")
-      .addClass(this.actor.system.lock ? "fa-lock-open" : "fa-lock");
-    this.actor.update({"system.lock": !this.actor.system.lock});
+    await this.actor.update({
+      ["system.chaosEffects." + item.id]: {
+        "name": item.name,
+        "cost": Number(item.system.cost),
+        "description": item.system.description
+      }
+    });
+    return item;
   }
-
-
-  async _listenSetAnomalyType(event) {
-    event.preventDefault();
-    const target = event.currentTarget;
-    const data = this.actor.system;
-    const targetType = target.dataset.type;
-
-    if (targetType != data.type) {
-      this.actor.update({"system.type": targetType});
-    }
-  }
-
-
-  async _listenSetCurrentStability(event) {
-    event.preventDefault();
-    const target = event.target;
-    const data = this.actor.system;
-
-    switch (target.dataset.type) {
-      case "set":
-        let value = Number(target.dataset.id) + 1;
-        if (value == data.currentStability) { value -= 1; }
-        this.actor.update({"system.currentStability": value});
-        break;
-      case "max":
-        if (data.currentStability != 0) {
-          this.actor.update({"system.currentStability": 0});
-        }
-        break;
-    }
-  }
-
-
-  async _onDropItem(event, data) {
-    if (this.actor.system.lock) { return }
-
-    const item = await fromUuid(data.uuid);
-    const effects = this.actor.system.chaosEffects;
-
-    switch (item.type) {
-      case 'ChaosEffect':
-        // only one of each effect
-        if(!(item.id in effects)) {
-          effects[item.id] = {
-            "name": item.name,
-            "cost": Number(item.system.cost),
-            "description": item.system.description
-          };
-          this.actor.update({"system.chaosEffects": effects});
-        }
-        break;
-    }
-  }  
 }

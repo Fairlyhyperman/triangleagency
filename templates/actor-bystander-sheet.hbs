@@ -1,15 +1,15 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div>
   <nav class="flexrow tabbed round" data-group="primary" id="bystander-tabs">
-    <ul>
+    <ul class="tabs">
       {{#if isGM}}
-        <li data-tab="agency">GM</li>
+        <li class="{{#if (eq tabs.primary "agency")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="agency">GM</li>
       {{/if}}
-      <li data-tab="bystander">{{localize "TYPES.Actor.Bystander"}}</li>
+      <li class="{{#if (eq tabs.primary "bystander")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="bystander">{{localize "TYPES.Actor.Bystander"}}</li>
     </ul>
   </nav>
 
   <div class="tab-content flexrow manilla-folder" style="height: {{#if showAgency}}420px{{else}}320px{{/if}}">
-    <div class="tab active" data-group="primary" data-tab="bystander">
+    <div class="tab{{#if (eq tabs.primary "bystander")}} active{{/if}}" data-group="primary" data-tab="bystander">
       <div style="display: grid; grid-template-columns: 160px auto; gap: 0">
 
         <div>
@@ -19,7 +19,7 @@
           <div class="td" style="padding: 2px; width: 160px">
             <div class="characterImage color-background-white"
               style="display: flex; padding: 5px; border: 1px solid darkslategrey; width: 150px; height: 198px; justify-content: center; align-items: center;">
-              <img src="{{actor.img}}" data-edit="img" title="{{localize "TA.PictureOf"}} {{actor.name}}"
+              <img src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{localize "TA.PictureOf"}} {{actor.name}}"
                 style="cursor: pointer; width: auto; height: auto; max-width: 138px; max-height: 185px; border: none"/>
             </div>
           </div>
@@ -49,16 +49,12 @@
       {{/if}}
     </div>
 
-    <div class="tab notes" data-group="primary" data-tab="agency">
+    <div class="tab notes{{#if (eq tabs.primary "agency")}} active{{/if}}" data-group="primary" data-tab="agency">
       <div class="articulat" style="height: 99%; width: 100%;">
-        {{editor
-        system.gmnotes
-        target="system.gmnotes"
-        engine="prosemirror"
-        button=true
-        editable=true
-        }}
+        <prose-mirror name="system.gmnotes" value="{{system.gmnotes}}" data-document-uuid="{{actor.uuid}}" toggled>
+          {{{enrichedNotes}}}
+        </prose-mirror>
       </div>
     </div>
   </div>
-</form>
+</div>

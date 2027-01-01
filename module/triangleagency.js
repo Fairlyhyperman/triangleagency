@@ -116,12 +116,10 @@ Hooks.once("init", async () => {
 
 
   // Register custom sheets
-  foundry.documents.collections.Actors.unregisterSheet("core", foundry.appv1.sheets.ActorSheet);
   foundry.documents.collections.Actors.registerSheet("triangleagency", taAgentSheet, { types: ["Agent"], makeDefault: true, });
   foundry.documents.collections.Actors.registerSheet("triangleagency", taActorAnomalySheet, { types: ["Anomaly"], makeDefault: true, });
   foundry.documents.collections.Actors.registerSheet("triangleagency", taActorBystanderSheet, { types: ["Bystander"], makeDefault: true, });
   
-  foundry.documents.collections.Items.unregisterSheet("core", foundry.appv1.sheets.ItemSheet);
   foundry.documents.collections.Items.registerSheet("triangleagency", taAnomalySheet, { types: ["Anomaly"], makeDefault: true, });
   foundry.documents.collections.Items.registerSheet("triangleagency", taAnomalyAbilitySheet, { types: ["AnomalyAbility"], makeDefault: true, });
   foundry.documents.collections.Items.registerSheet("triangleagency", taChaosEffectSheet, { types: ["ChaosEffect"], makeDefault: true, });

@@ -1,49 +1,37 @@
-export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
-  static _warnedAppV1 = true;
+import { taItemSheet } from "./item-sheet.js";
 
-  /** @override */
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["triangleagency", "sheet", "item", "missionreport"],
-      width: 900,
-      //height: 600,
-      resizable: false,
-      tabs: [{ navSelector: '.tabbed', contentSelector: '.tab-content', initial: 'main' }],
-      defaultImage: CONFIG.TA.assetPath + "/icons/missionreport-icon.png",      
-    });
-  }
+export class taMissionReportSheet extends taItemSheet {
+  static DEFAULT_OPTIONS = {
+    classes: ["missionreport"],
+    position: {
+      width: 900
+    },
+    actions: {
+      setAnomalyStatus: taMissionReportSheet._onSetAnomalyStatus,
+      importTeam: taMissionReportSheet._onImportTeam,
+      addObjective: taMissionReportSheet._onAddObjective,
+      toggleObjectiveType: taMissionReportSheet._onToggleObjectiveType,
+      deleteObjective: taMissionReportSheet._onDeleteObjective,
+      addLooseEnd: taMissionReportSheet._onAddLooseEnd,
+      deleteLooseEnd: taMissionReportSheet._onDeleteLooseEnd
+    }
+  };
 
-  /** @override */
-  get template() {
-    return 'systems/triangleagency/templates/item-missionreport-sheet.hbs';
-  }
+  static DEFAULT_ICON = "/icons/missionreport-icon.png";
 
+  static SOLID_BACKGROUND = false;
+
+  static PARTS = {
+    form: {
+      template: "systems/triangleagency/templates/item-missionreport-sheet.hbs",
+      scrollable: [".objectives-list", ".looseends-list"]
+    }
+  };
 
   /** @inheritDoc */
-  async _renderOuter() {
-    const html = await super._renderOuter();
-    game.ta.helpers.taHelper.adjustHeaderButtons(html, false);
-    return html;
-  }
-
-
-  /** @override */
-  async getData(options) {
+  async _prepareContext(options) {
+    const context = await super._prepareContext(options);
     const data = this.item.system;
-
-    const context = super.getData(options);
-    foundry.utils.mergeObject(context, {
-      system: data,
-      isGM: game.user.isGM,
-      extra: this.item.extra || {}
-    });
-
-    // housekeeping
-    const update = {};
-    if (this.item.img != this.options.defaultImage) {
-      update["img"] = this.options.defaultImage;
-    }
-    if (update != {}) { this.item.update(update) };
 
     // format incident code
     const incidentCode = this.item.id.toUpperCase().match(/.{1,9}/g);
@@ -84,40 +72,25 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
     ];
     context.extra.paperwork = game.i18n.localize("TA.Paperwork." + data.paperwork)
 
-    //console.log(context);
-
     return context;
   }
 
-  /** @override */
-  setPosition(options = {}) {
-    const position = super.setPosition(options);
-    const sheetBody = this.element.find('.sheet-body');
-    const bodyHeight = position.height + 100;
-    sheetBody.css('height', bodyHeight);
-    return position;
-  }
-
-  /** @override */
-  activateListeners(html) {
-    super.activateListeners(html);
-
-    html.find('#anomalyStatus').click(this._listenAnomalyStatus.bind(this));
-    html.find('#addLooseEnd').click(this._listenAddLooseEnd.bind(this));
-    html.find('.looseEndDesc').blur(this._listenLooseEndDesc.bind(this));
+  /** @inheritDoc */
+  async _onRender(context, options) {
+    await super._onRender(context, options);
 
     // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) return;
-    html.find("#missionResolved").change(this._listenMissionStatus.bind(this));
-    html.find('#importTeam').click(this._listenImportTeam.bind(this));
-    html.find('#addObjective').click(this._listenAddObjective.bind(this));
-    html.find('.objectiveType').click(this._listenToggleObjectiveType.bind(this));
-    html.find('.deleteObjective').click(this._listenDeleteObjective.bind(this));
-    html.find('.objectiveDesc').blur(this._listenObjectiveDesc.bind(this));
-    html.find('.deleteLooseEnd').click(this._listenDeleteLooseEnd.bind(this));
+    if (!this.isEditable) { return }
+    this.element.querySelector("#missionResolved")?.addEventListener("change", this._listenMissionStatus.bind(this));
+    this.element.querySelectorAll(".objectiveDesc").forEach(desc => {
+      desc.addEventListener("blur", this._listenObjectiveDesc.bind(this));
+    });
+    this.element.querySelectorAll(".looseEndDesc").forEach(desc => {
+      desc.addEventListener("blur", this._listenLooseEndDesc.bind(this));
+    });
   }
 
-  
+
   async _listenMissionStatus(event) {
     event.preventDefault();
     const data = this.item.system;
@@ -222,8 +195,9 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
   }
 
 
-  async _listenDeleteLooseEnd(event) {
-    const target = event.target;
+  /** @this {taMissionReportSheet} */
+  static async _onDeleteLooseEnd(event, target) {
+    if (!this.isEditable) { return }
     const id = target.dataset.id;
     const update = {};
     update["system.looseends." + id] = new foundry.data.operators.ForcedDeletion();
@@ -244,9 +218,9 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
   }
 
   
-  async _listenAddLooseEnd(event) {
-    event.preventDefault();
-
+  /** @this {taMissionReportSheet} */
+  static async _onAddLooseEnd(event, target) {
+    if (!this.isEditable) { return }
     const id = foundry.utils.randomID();
     const update = {};
     update["system.looseends." + id] = {
@@ -258,8 +232,9 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
   }
 
 
-  async _listenDeleteObjective(event) {
-    const target = event.target;
+  /** @this {taMissionReportSheet} */
+  static async _onDeleteObjective(event, target) {
+    if (!this.isEditable) { return }
     const id = target.dataset.id;
     const update = {};
     update["system.objectives." + id] = new foundry.data.operators.ForcedDeletion();
@@ -280,11 +255,11 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
   }
 
 
-  async _listenToggleObjectiveType(event) {
-    event.preventDefault();
-
+  /** @this {taMissionReportSheet} */
+  static async _onToggleObjectiveType(event, target) {
+    if (!this.isEditable) { return }
     const update = {};
-    const id = event.currentTarget.dataset.id;
+    const id = target.dataset.id;
     let next = "commendation";
     switch (this.item.system.objectives[id].type) {
       case "commendation":
@@ -299,9 +274,9 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
   }
 
   
-  async _listenAddObjective(event) {
-    event.preventDefault();
-
+  /** @this {taMissionReportSheet} */
+  static async _onAddObjective(event, target) {
+    if (!this.isEditable) { return }
     const id = foundry.utils.randomID();
     const update = {};
     update["system.objectives." + id] = {
@@ -313,18 +288,18 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
   }
 
   
-  async _listenAnomalyStatus(event) {
-    event.preventDefault();
-    let status = event.target.dataset.status;
-    if (status) {
-      if (status == this.item.system.status) { status = "" } // clear the selection if re-clicked
-      this.item.update({"system.status": status});
-    }
+  /** @this {taMissionReportSheet} */
+  static async _onSetAnomalyStatus(event, target) {
+    if (!this.isEditable) { return }
+    let status = target.dataset.status;
+    if (status == this.item.system.status) { status = "" } // clear the selection if re-clicked
+    this.item.update({"system.status": status});
   }
 
 
-  async _listenImportTeam(event) {
-    event.preventDefault();
+  /** @this {taMissionReportSheet} */
+  static async _onImportTeam(event, target) {
+    if (!this.isEditable) { return }
 
     // add available PCs
     const agents = game.actors.filter((actor) => actor.type === "Agent" && actor.hasPlayerOwner && (!Object.keys(this.item.system.agents).includes(actor.id)))
@@ -338,6 +313,4 @@ export class taMissionReportSheet extends foundry.appv1.sheets.ItemSheet {
     });
     this.item.update(update);
   }
-
-
 }

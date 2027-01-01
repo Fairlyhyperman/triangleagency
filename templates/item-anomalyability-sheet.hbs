@@ -1,7 +1,7 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div>
   <nav class="flexrow tabbed round" data-group="primary" id="competency-tabs">
     <ul>
-      <li data-tab="main">
+      <li class="active" data-tab="main">
         <span class="color-blue" style="margin-right: 3px">&#9650;</span>
         {{localize "TYPES.Item.AnomalyAbility"}}
       </li>
@@ -42,13 +42,9 @@
           </div>
 
           <div style="height: 137px; width: 100%; margin-top: 6px">
-            {{editor
-            system.description
-            target="system.description"
-            engine="prosemirror"
-            button=true
-            editable=editable
-            }}
+            <prose-mirror name="system.description" value="{{system.description}}" data-document-uuid="{{item.uuid}}" toggled>
+              {{{enrichedDescription}}}
+            </prose-mirror>
           </div>
 
           <div style="display: grid; grid-template-columns: 90px auto 70px 30px; gap: 0 5px; margin: 5px 0; vertical-align: middle">
@@ -65,7 +61,7 @@
           </div>
 
           <div style="margin-bottom: 5px; padding-top: 5px; text-align: center; border-top: 1px solid grey">
-            <div id="add-relationship" class="editOutcome add-button" data-action="add" style="width: 150px; margin: 6px auto">
+            <div id="add-relationship" class="add-button" data-action="addOutcome" style="width: 150px; margin: 6px auto">
               {{localize "TA.Anomaly.AddAbilityOutcome"}}
             </div>
           </div>
@@ -74,12 +70,12 @@
             <legend class="context-anomaly">
               {{localize "TA.Anomaly.AbilityOutcomes"}}
             </legend>
-            <div style="height: 300px; margin-top: 8px; overflow: auto">
+            <div class="outcomes-list" style="height: 300px; margin-top: 8px; overflow: auto">
               <div style="display: grid; grid-template-columns: auto auto;">
                 {{#each extra.outcomes}}
                 <div data-id="{{this.id}}" style="margin: 0 6px 10px 0">
-                  <i data-action="edit" class="editOutcome fa-solid fa-pen-to-square editicon" title="Edit"></i>
-                  <i data-action="delete" class="editOutcome fa-solid fa-trash-can editicon" title="Delete" style="margin-right: 6px"></i>
+                  <i data-action="editOutcome" class="fa-solid fa-pen-to-square editicon" title="Edit"></i>
+                  <i data-action="deleteOutcome" class="fa-solid fa-trash-can editicon" title="Delete" style="margin-right: 6px"></i>
                   <b>{{this.label}}</b>,
                 </div>
                 <div style="margin-bottom: 10px">{{{this.description}}}</div>
@@ -91,7 +87,7 @@
           <fieldset class="agency" style="width: 100%; margin: 10px 0 8px 0;">
             <legend class="context-anomaly">
               {{localize "TA.Outcome.Improvement"}}
-              <i class="addAnswer fa-solid fa-square-plus"
+              <i data-action="addAnswer" class="fa-solid fa-square-plus"
                 style="margin-top: 1px; margin-left: 8px; vertical-align: middle; cursor: pointer" title="{{localize "TA.Anomaly.AddAnswer"}}">
               </i>
             </legend>
@@ -133,4 +129,4 @@
         </div>
       </div>
   </div>
-</form>
+</div>

@@ -1,234 +1,273 @@
-export class taAgentSheet extends foundry.appv1.sheets.ActorSheet {
-  static _warnedAppV1 = true;
+import { taActorSheet } from "./actor-sheet.js";
 
-  /** @override */
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ["triangleagency", "sheet", "actor"],
+export class taAgentSheet extends taActorSheet {
+  static DEFAULT_OPTIONS = {
+    position: {
       width: 1000,
-      height: 666,
-      resizable: false,
-      tabs: [
-        { navSelector: ".tabbed", contentSelector: ".tab-content", initial: "profile" },
-        { navSelector: ".anomaly-nav", contentSelector: ".anomaly-content", initial: "" },
-        { navSelector: ".requisition-nav", contentSelector: ".requisition-content", initial: "" },
-        { navSelector: ".relationships-nav", contentSelector: ".relationships-content", initial: "" }
-      ],
-    });
-  }
+      height: 668
+    },
+    actions: {
+      // profile
+      "ata": taAgentSheet._onQualityCheck,
+      setQAPip: taAgentSheet._onSetQAPip,
+      resetQAs: taAgentSheet._onResetQAs,
+      conflictResolution: taAgentSheet._onConflictResolution,
+      lifeInsurance: taAgentSheet._onLifeInsurance,
+      rollSkillCheck: taAgentSheet._onRollSkillCheck,
+      showPlaywall: taAgentSheet._onShowPlaywall,
+      // anomaly
+      "anomaly-ability": taAgentSheet._onQualityCheck,
+      toggleDie: taAgentSheet._onToggleDie,
+      deleteAbility: taAgentSheet._onDeleteAbility,
+      togglePeerReview: taAgentSheet._onTogglePeerReview,
+      // reality
+      addRelationship: taAgentSheet._onAddRelationship,
+      deleteRelationship: taAgentSheet._onDeleteRelationship,
+      connectionBonus: taAgentSheet._onConnectionBonus,
+      showBystander: taAgentSheet._onShowBystander,
+      // competency
+      deleteRequisition: taAgentSheet._onDeleteRequisition,
+      // agency
+      togglePlaywallLock: taAgentSheet._onTogglePlaywallLock,
+      gotoPlaywall: taAgentSheet._onGotoPlaywall
+    }
+  };
+
+  static PARTS = {
+    form: {
+      template: "systems/triangleagency/templates/actor-agent-sheet.hbs",
+      scrollable: [
+        ".anomaly-list", ".anomaly-content",
+        ".relationships-list", ".relationships-content",
+        ".requisition-list", ".requisition-content"
+      ]
+    }
+  };
 
   /** @override */
-  get template() {
-    return "systems/triangleagency/templates/actor-agent-sheet.hbs";
+  tabGroups = {
+    primary: "profile"
+  };
+
+  /**
+   * Special dice which will be added to the next anomaly ability roll
+   * @type {{d6: boolean, d10: boolean}}
+   */
+  _anomalyDice = { d6: false, d10: false };
+
+  /* -------------------------------------------- */
+  /*  Rendering                                   */
+  /* -------------------------------------------- */
+
+  /** @inheritDoc */
+  async _prepareContext(options) {
+    const context = await super._prepareContext(options);
+    const data = this.actor.system;
+    const extra = context.extra;
+
+    extra.manualStanding = game.ta.settings.manualStanding;
+    const standing = extra.manualStanding ? data.agency.standing : Math.min(data.agency.career.demerits, 10);
+    extra.standing = game.i18n.localize("TA.Standing" + standing);
+
+    extra.playerExtra = game.user.isGM || game.ta.settings.playerExtra;
+    extra.playerPlaywallTracks = game.user.isGM || game.ta.settings.playerPlaywallTracks;
+    extra.anomalyDice = this._anomalyDice;
+
+    extra.qas = Object.keys(data.qa)
+      .map(qa => { return { qa: qa, name: game.i18n.localize("TA.Quality." + qa), data: data.qa[qa] }})
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const mission = game.ta.helpers.taHelper.currentMission();
+    extra.missionObjectives = mission ? Object.values(mission.system.objectives).map(objective => objective.display) : [];
+
+    extra.anomaly = data.anomaly.type != "" ? await this._prepareAnomaly() : null;
+    extra.worklife = await this._prepareWorklife();
+    await this._prepareReality(extra);
+
+    extra.competency = null;
+    if (data.competency.type != "") {
+      const competency = await fromUuid(data.competency.type);
+      extra.competency = { name: competency?.name, system: competency?.system };
+    }
+
+    extra.requisitions = await this._prepareRequisitions();
+    await this._prepareRelationships(extra);
+
+    extra.playwall = {};
+    for (const [aspect, codes] of Object.entries(data.achievements)) {
+      extra.playwall[aspect] = Object.keys(codes).sort().join(", ");
+    }
+    extra.showPlaywallButton = data.allPlaywall.length > 0;
+
+    extra.timeTrack = await this._prepareTimeTrack();
+
+    context.enrichedNotes = await this._enrich(data.notes);
+    context.enrichedGMNotes = await this._enrich(data.gmNotes);
+
+    return context;
   }
 
-  /** @override */
-  async getData(options) {
+  /**
+   * Mark the selected entry of a nested tab group. It is kept between renders and defaults to the first one
+   * @param {string} group
+   * @param {{id: string}[]} entries
+   * @returns {object[]}
+   */
+  _selectTab(group, entries) {
+    if (!entries.some(entry => entry.id === this.tabGroups[group])) {
+      this.tabGroups[group] = entries[0]?.id ?? null;
+    }
+    for (const entry of entries) {
+      entry.selected = entry.id === this.tabGroups[group];
+    }
+    return entries;
+  }
+
+  /**
+   * Items of the agent, sorted by name
+   * @param {string} type
+   * @returns {Item[]}
+   */
+  _getItems(type) {
+    return this.actor.items.filter(item => item.type === type).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** @returns {Promise<object>} */
+  async _prepareAnomaly() {
     const data = this.actor.system;
 
-    const context = super.getData(options);
-    foundry.utils.mergeObject(context, {
-      system: this.actor.system,
-      isGM: game.user.isGM,
-      //config: CONFIG.TA,
-      extra: this.actor.extra || {},
-      editable: !this.actor.system.lock
-    });
-
-    context.extra.manualStanding = game.ta.settings.manualStanding;
-    let standing = data.agency.career.demerits > 10 ? 10 : data.agency.career.demerits;
-    if (context.extra.manualStanding) {
-      standing = data.agency.standing;
-    }
-    context.extra.standing = game.i18n.localize("TA.Standing" + standing);
-    
-    context.extra.playerExtra = game.user.isGM || game.ta.settings.playerExtra;
-    context.extra.playerPlaywallTracks = game.user.isGM || game.ta.settings.playerPlaywallTracks;
-
-    /*
-    **********************************************************
-    QAs
-    **********************************************************
-    */
-    
-    context.extra.qas = Object.keys(data.qa)
-      .map(qa => { return { qa: qa, name: game.i18n.localize("TA.Quality." + qa), data: data.qa[qa] }})
-      .sort((a,b) => a.name.localeCompare(b.name));
-
-
-    /*
-    **********************************************************
-    MISSION OBJECTIVES
-    **********************************************************
-    */
-    const mission = await game.ta.helpers.taHelper.currentMission();
-    if (mission) {
-      const objectives = mission.system.objectives;
-      context.extra.missionObjectives = Object.values(objectives).map((obj) => obj.display);
-    }
-
-
-    /*
-    **********************************************************
-    ANOMALY
-    **********************************************************
-    */
-    if (data.anomaly.type != "") {
-      context.extra["anomaly"] = {};
-      context.extra.anomaly.name = data.anomaly.name;
-
-      const abilities = this.actor.items.filter((item) => item.type === "AnomalyAbility").sort((a, b) => a.name.localeCompare(b.name));
-      const work = [];
-
-      abilities.forEach(async (item) => {
-        const improvement = item.system.improvement;
-        const qas = data.qa;
-        const ability = {
-          id: item.id,
-          name: item.name,
-          reference: item.system.reference,
-          practiced: improvement.practiced,
-          canImprove: improvement.question != "",
-          improvement: {
-            visible: improvement.visible,
-            showReview: improvement.visible,
-            question: improvement.question
-          },
-          rendered: ""
-        };
-
-        const review = ability.improvement;
-        review.answers = {}
-        let i = 1;
-
-        const answers = item.system.improvement.answers;
-        Object.keys(answers).sort().forEach(async (answer) => {
-          review.answers[answer] = {
-            text: answers[answer].text
-          }
-          const track = answers[answer].track;
-          track.id = item.id;
-          track.name = answer;
-          track.milestones[String(track.size)] = answers[answer].nextStage;
-
-          review.answers[answer].track = await game.ta.helpers.taHelper.renderTrack({
-            track: track,
-            columns: track.size,
-            startIcon: "&#9654;",
-            render: true,
-            showMilestoneContent: true,
-            renderOptions: {
-              trackClass: CONFIG.TA.aspects.anomaly.colorClass,
-              trackType: "anomaly",
-              boxClass: "peerreview"
-            }
-          });
-          
-          i++;
-        });
-
-        ability.rendered = await game.ta.helpers.taHelper.renderAnomalyAbility ({
+    const abilities = await Promise.all(this._getItems("AnomalyAbility").map(async item => {
+      const improvement = item.system.improvement;
+      return {
+        id: item.id,
+        name: item.name,
+        reference: item.system.reference,
+        practiced: improvement.practiced,
+        canImprove: improvement.question != "",
+        improvement: {
+          visible: improvement.visible,
+          showReview: improvement.visible,
+          question: improvement.question,
+          answers: await this._preparePeerReview(item)
+        },
+        rendered: await game.ta.helpers.taHelper.renderAnomalyAbility({
           ability: item,
-          qas: qas,
+          qas: data.qa,
           anomaly: data.anomaly.name,
           actionable: true,
           showTitle: false
-        });
-  
-        work.push(ability);
-      });
-      context.extra.anomaly.abilities = work;
-    }
+        })
+      };
+    }));
 
+    return {
+      name: data.anomaly.name,
+      abilities: this._selectTab("anomaly", abilities)
+    };
+  }
 
-    /*
-    **********************************************************
-    create the Work/Life tracks
-    **********************************************************
-    */
+  /**
+   * Peer review answers of an ability, with their rendered tracks
+   * @param {Item} ability
+   * @returns {Promise<object[]>}
+   */
+  async _preparePeerReview(ability) {
+    const answers = Object.entries(ability.system.improvement.answers)
+      .sort(([a], [b]) => a.localeCompare(b, undefined, { numeric: true }));
 
-    const worklife = {};
-    ["anomaly", "reality", "competency"].forEach(async (aspect) => {
-      if (data[aspect].type != "") {
-        const track = data[aspect].workLife;
-        track.size = 30;
-        track.milestones = CONFIG.TA.playwall[aspect].worklife;
-        worklife[aspect] = await game.ta.helpers.taHelper.renderTrack({
-          track: track,
-          columns: 15,
-          canstrike: true,
+    return Promise.all(answers.map(async ([key, answer]) => {
+      return {
+        text: answer.text,
+        track: await game.ta.helpers.taHelper.renderTrack({
+          track: { ...answer.track, id: ability.id, name: key, milestones: this._getPeerReviewMilestones(answer) },
+          columns: answer.track.size,
           startIcon: "&#9654;",
           render: true,
           showMilestoneContent: true,
           renderOptions: {
-            trackClass: CONFIG.TA.aspects[aspect].colorClass,
-            trackType: aspect,
-            boxClass: "worklife"
+            trackClass: CONFIG.TA.aspects.anomaly.colorClass,
+            trackType: "anomaly",
+            boxClass: "peerreview"
           }
-        });
-      }
-    });
-    context.extra.worklife = worklife;
+        })
+      };
+    }));
+  }
 
+  /**
+   * The last box of a peer review track unlocks a playwall code
+   * @param {{track: object, nextStage: string}} answer
+   * @returns {Object<string>}
+   */
+  _getPeerReviewMilestones(answer) {
+    return { ...answer.track.milestones, [answer.track.size]: answer.nextStage };
+  }
 
-    /*
-    **********************************************************
-    REALITY
-    **********************************************************
-    */
-
-    if (data.reality.type != "") {
-      const reality = await fromUuid(data.reality.type);
-      context.extra["reality"] = {};
-      context.extra.reality.name = reality.name;
-      context.extra.reality.system = reality.system;
-      const track = reality.system.realityTrigger.track;
-
-      track.value = data.reality.triggerValue;
-      context.extra.triggerTrack = await game.ta.helpers.taHelper.renderTrack({
-        track: track,
-        columns: 5,
-        showMilestoneContent: true,
-        canstrike: false,
+  /** @returns {Promise<Object<string>>} */
+  async _prepareWorklife() {
+    const worklife = {};
+    for (const aspect of ["anomaly", "reality", "competency"]) {
+      const data = this.actor.system[aspect];
+      if (data.type == "") { continue }
+      worklife[aspect] = await game.ta.helpers.taHelper.renderTrack({
+        track: { ...data.workLife, size: 30, milestones: CONFIG.TA.playwall[aspect].worklife },
+        columns: 15,
+        canstrike: true,
         startIcon: "&#9654;",
         render: true,
-        canaction: true,
+        showMilestoneContent: true,
         renderOptions: {
-          trackClass: CONFIG.TA.aspects.reality.colorClass + " center",
-          trackType: "reality",
-          boxClass: "realitytrigger"
+          trackClass: CONFIG.TA.aspects[aspect].colorClass,
+          trackType: aspect,
+          boxClass: "worklife"
         }
       });
     }
+    return worklife;
+  }
 
+  /** @param {object} extra */
+  async _prepareReality(extra) {
+    const data = this.actor.system.reality;
+    extra.reality = null;
+    extra.triggerTrack = "";
+    if (data.type == "") { return }
 
-    /*
-    **********************************************************
-    COMPETENCY
-    **********************************************************
-    */
+    const reality = await fromUuid(data.type);
+    extra.reality = { name: reality?.name, system: reality?.system };
+    if (!reality) { return }
 
-    if (data.competency.type != "") {
-      const competency = await fromUuid(data.competency.type);
-      context.extra["competency"] = {};
-      context.extra.competency.name = competency.name;
-      context.extra.competency.system = competency.system;
+    extra.triggerTrack = await game.ta.helpers.taHelper.renderTrack({
+      track: { ...reality.system.realityTrigger.track, value: data.triggerValue },
+      columns: 5,
+      showMilestoneContent: true,
+      canstrike: false,
+      startIcon: "&#9654;",
+      render: true,
+      canaction: true,
+      renderOptions: {
+        trackClass: CONFIG.TA.aspects.reality.colorClass + " center",
+        trackType: "reality",
+        boxClass: "realitytrigger"
+      }
+    });
+  }
 
-      context.extra.primeDirectiveBlurb = competency.system.primeDirectiveBlurb;
-      context.extra.sanctionedBehaviors = competency.system.sanctionedBehaviors;
-    }
-
-    // REQUISITIONS
-    const requisitions = this.actor.items.filter((item) => item.type === "Requisition").sort((a,b) => a.name.localeCompare(b.name));
-    requisitions.forEach(async (requisition) => {
-      if (!requisition.unlimited) {
-        requisition.trackDisplay = await game.ta.helpers.taHelper.renderTrack({
+  /** @returns {Promise<object[]>} */
+  async _prepareRequisitions() {
+    const requisitions = await Promise.all(this._getItems("Requisition").map(async requisition => {
+      const data = requisition.system;
+      return {
+        id: requisition.id,
+        name: requisition.name,
+        system: data,
+        trackDisplay: data.unlimited ? "" : await game.ta.helpers.taHelper.renderTrack({
           track: {
             id: requisition.id,
-            value: requisition.system.used,
-            size: requisition.system.missionUses,
+            value: data.used,
+            size: data.missionUses
           },
-          columns: requisition.system.missionUses,
+          columns: data.missionUses,
           canstrike: false,
           startIcon: "&#9654;",
           render: true,
@@ -238,103 +277,80 @@ export class taAgentSheet extends foundry.appv1.sheets.ActorSheet {
             trackType: "competency",
             boxClass: "requisition-box"
           }
-        });
-      }
-    });
-    context.extra.requisitions = requisitions;
+        })
+      };
+    }));
+    return this._selectTab("requisition", requisitions);
+  }
 
+  /** @param {object} extra */
+  async _prepareRelationships(extra) {
+    const data = this.actor.system;
+    const types = {
+      relationship: { label: "TA.Agent.Connection", context: "reality", columns: 9, icon: "fa-globe" },
+      fugitive: { label: "TA.Agent.Connection", context: "anomaly", columns: 9, icon: "fa-bolt" },
+      tether: { label: "TA.Agent.Tether", context: "reality", columns: 15, icon: "fa-thumbtack" }
+    };
 
-    // RELATIONSHIPS
-    const relationships = Object.values(data.reality.relationships).sort((a,b) => a.name.localeCompare(b.name));
-    context.extra.relationships = relationships;
-    context.extra.networkSize = 0;
-    relationships.forEach(async (relationship) => {
-      relationship.active = relationship.network || relationship.active;
-      relationship.bonusName = game.i18n.localize("TA.Agent.ConnectionBonus");
-      if (relationship.bonus != "") {
-        const benefit = game.items.get(relationship.bonus);
-        if (benefit) {
-          relationship.bonusName = benefit.name;
-          relationship.bonusDescription = benefit.system.description;
-        }
-      }
+    const relationships = await Promise.all(Object.entries(data.reality.relationships).map(async ([id, source]) => {
+      const type = types[source.type] ?? types.relationship;
+      const benefit = source.bonus != "" ? game.items.get(source.bonus) : null;
+      const milestone = '<i class="fa-solid ' + type.icon + ' fa-lg" style="vertical-align: middle; margin: auto"></i>';
 
-      relationship.track.id = relationship.id;
-      if (relationship.network) { context.extra.networkSize += 1 }
+      return {
+        ...source,
+        id: id,
+        active: source.network || source.active,
+        bonusName: benefit?.name ?? game.i18n.localize("TA.Agent.ConnectionBonus"),
+        bonusDescription: benefit?.system.description,
+        typeDisplay: game.i18n.localize(type.label),
+        typeContext: type.context,
+        trackDisplay: await game.ta.helpers.taHelper.renderTrack({
+          track: {
+            ...source.track,
+            id: id,
+            milestones: { ...source.track.milestones, [source.type == "tether" ? 30 : 9]: milestone }
+          },
+          columns: type.columns,
+          canstrike: false,
+          startIcon: "&#9654;",
+          render: true,
+          canaction: true,
+          showMilestoneContent: true,
+          renderOptions: {
+            trackClass: CONFIG.TA.aspects[type.context].colorClass,
+            trackType: "reality",
+            boxClass: "connection-box"
+          }
+        })
+      };
+    }));
+    relationships.sort((a, b) => a.name.localeCompare(b.name));
 
-      switch(relationship.type) {
-        case "relationship": {
-          relationship.typeDisplay = game.i18n.localize("TA.Agent.Connection");
-          relationship.typeContext = "reality";
-          relationship.track.milestones["9"] = '<i class="fa-solid fa-globe fa-lg" style="vertical-align: middle; margin: auto"></i>';
-          break;
-        }
-        case "fugitive": {
-          relationship.typeDisplay = game.i18n.localize("TA.Agent.Connection");
-          relationship.typeContext = "anomaly";
-          relationship.track.milestones["9"] = '<i class="fa-solid fa-bolt fa-lg" style="vertical-align: middle; margin: auto"></i>';
-          break;
-        }
-        case "tether": {
-          relationship.typeDisplay = game.i18n.localize("TA.Agent.Tether");
-          relationship.typeContext = "reality";
-          relationship.track.milestones["30"] = '<i class="fa-solid fa-thumbtack fa-lg" style="vertical-align: middle; margin: auto"></i>';
-          break;
-        }
-      }
+    extra.relationships = this._selectTab("relationships", relationships);
+    extra.networkSize = relationships.filter(relationship => relationship.network).length;
+    extra.canTether = "V2" in data.achievements.reality;
+    extra.canSeek = "H3" in data.achievements.anomaly;
+    extra.RelationshipOptions = extra.canTether || extra.canSeek;
 
-      relationship.trackDisplay = await game.ta.helpers.taHelper.renderTrack({
-        track: relationship.track,
-        columns: relationship.type == "tether" ? 15 : 9,
-        canstrike: false,
-        startIcon: "&#9654;",
-        render: true,
-        canaction: true,
-        showMilestoneContent: true,
-        renderOptions: {
-          trackClass: CONFIG.TA.aspects[relationship.typeContext].colorClass,
-          trackType: "reality",
-          boxClass: "connection-box"
-        }
-      });
-    });
-    context.extra.canTether = Object.keys(data.achievements["reality"]).includes("V2");
-    context.extra.canSeek = Object.keys(data.achievements["anomaly"]).includes("H3");
-    context.extra.RelationshipOptions = context.extra.canTether || context.extra.canSeek;
-
-    context.extra.users = {};
-    for(const user of game.users.players.sort((a,b) => a.name.localeCompare(b.name))) {
-      context.extra.users[user.name] = user.name;
+    extra.users = {};
+    for (const user of game.users.players.sort((a, b) => a.name.localeCompare(b.name))) {
+      extra.users[user.name] = user.name;
     }
-    context.extra.users["GM"] = "GM";
+    extra.users["GM"] = "GM";
+  }
 
-
-    /*
-    **********************************************************
-    PLAYWALL
-    **********************************************************
-    */
-    context.extra.playwall = {};
-    Object.keys(data.achievements).forEach((aspect) => {
-      context.extra.playwall[aspect] = Object.keys(data.achievements[aspect]).sort().join(", ");
-    });
-    context.extra.showPlaywallButton = data.allPlaywall.length > 0;
-
-    /*
-    **********************************************************
-    NOTES
-    **********************************************************
-    */
-
+  /** @returns {Promise<string>} */
+  async _prepareTimeTrack() {
     const timeline = {};
     for (let i = 1; i <= 30; i++) { timeline[i] = i }
 
-    context.extra.timeTrack = await game.ta.helpers.taHelper.renderTrack({
+    return game.ta.helpers.taHelper.renderTrack({
       track: {
         id: "time",
         name: "Time",
         size: 30,
-        value: data.agency.time,
+        value: this.actor.system.agency.time,
         milestones: timeline
       },
       columns: 15,
@@ -349,711 +365,112 @@ export class taAgentSheet extends foundry.appv1.sheets.ActorSheet {
         highlightMilestones: false
       }
     });
-
-    return context;
   }
-
-
-
-
-  /** @override **/
-  setPosition(options = {}) {
-    const position = super.setPosition(options);
-    const sheetBody = this.element.find('.sheet-body');
-    const bodyHeight = position.height + 100;
-    sheetBody.css('height', bodyHeight);
-    return position;
-  }
-
 
   /** @inheritDoc */
-  async _renderOuter() {
-    const html = await super._renderOuter();
-    game.ta.helpers.taHelper.adjustHeaderButtons(html, false);
-    if (!game.ta.settings.transparentWindow) {
-      html.find(".window-content").css("background", game.ta.settings.solidWindowColor)
-    }
-    return html;
-  }
-  
-  
-  /** @override */
-  async close(options={}) {
-    await super.close(options);
-    if (game.user.isGM && !this.actor.system.lock) {
-      this.actor.update({"system.lock": true});
-    }
-  }
+  async _onRender(context, options) {
+    await super._onRender(context, options);
+    if (!this.isEditable) { return }
 
-
-  /** @override */
-  activateListeners(html) {
-    super.activateListeners(html);
-    html.find(".qa-pips").click(this._listenSetQAPip.bind(this));
-    html.find("#conflictResolution").click(this._listenConflictResolution.bind(this));
-    html.find("#lifeInsurance").click(this._listenLifeInsurance.bind(this));
-    html.find(".qa-check").click(this._listenQualityCheck.bind(this));
-    html.find(".realitytrigger.track-box.track-action").click(this._listenRealityTrigger.bind(this));
-    html.find(".connectionBonusAction.context-clickable").click(this._listenConnectionBonusAction.bind(this));
-    html.find(".requisition-box.track-action").click(this._listenRequisitionUse.bind(this));
-    html.find("#showPlaywall").click(this._listenShowPlaywall.bind(this));
-    html.find(".gotoPlaywall").click(this._listenGotoPlaywall.bind(this));
-    html.find(".specialDice").click(this._listenSpecialDice.bind(this));
-    html.find(".abilitytrack.track-action").click(this._listenAbilityTrack.bind(this));
-    html.find(".recordPerformance").change(this._listenRecordPerformance.bind(this));
-    html.find(".requisitionNote").change(this._listenRequisitionNote.bind(this));
-    html.find(".qacurr").change(this._listenQACurrent.bind(this));
-    html.find(".togglePeerReview").click(this._listenTogglePeerReview.bind(this));
-    html.find(".timebox.track-action").click(this._listenTimeTrack.bind(this));
-    
-    // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) return;
-    html.find("#resetQAs").click(this._listenResetQAs.bind(this));
-    html.find(".worklife.track-box.track-action").click(this._listenWorklife.bind(this));
-    html.find(".delete-requisition").click(this._listenDeleteRequisition.bind(this));
-    html.find(".add-relationship").click(this._listenAddRelationship.bind(this));
-    html.find(".delete-relationship").click(this._listenDeleteRelationship.bind(this));
-    html.find(".connection-box.track-action").click(this._listenConnectionTrack.bind(this));
-    html.find(".setPracticed").change(this._listenSetPracticed.bind(this));
-    html.find(".delete-ability").click(this._listenDeleteAbility.bind(this));
-    html.find(".peerreview.track-action").click(this._listenPeerReview.bind(this));
-    html.find("#togglePlaywallLock").click(this._listenTogglePlaywallLock.bind(this));
-    //html.find("#resyncPaywall").click(this._listenResyncPlaywall.bind(this));
-    html.find(".qamax").change(this._listenQAMax.bind(this));
-    html.find(".playwallReference").change(this._listenPlaywallReferenceChange.bind(this));
-    html.find(".showBystander").click(this._listenAssociatedBystander.bind(this));
-    html.find(".playedby").change(this._listenPlayedBy.bind(this));
-  }
-
-
-  async _listenPlayedBy(event) {
-    event.preventDefault();
-    const relationshipId = event.currentTarget.dataset.relationshipid;
-    const playerName = event.currentTarget.value;
-    const update = {};
-    const relationship = this.actor.system.reality.relationships[relationshipId];
-
-    if (relationship.bystanderId) {
-      // set the Bystander permissions, if necessary
-      const bystander = game.actors.get(relationship.bystanderId);
-      if (bystander) {
-        if (relationship.playedby && relationship.playedby != "GM") {
-          const player = game.users.getName(relationship.playedby);
-          if (player) {
-            game.ta.helpers.taHelper.setObjectPermissions("Actor", relationship.bystanderId, player.id, null);
-          }
-        }
-        if (playerName != "GM") {
-          const player = game.users.getName(playerName);
-          if (player) {
-            game.ta.helpers.taHelper.setObjectPermissions("Actor", relationship.bystanderId, player.id, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER);
-          }
-        }
-      }
-    }
-    //console.log(relationship)
-
-    update["system.reality.relationships." + relationshipId + ".playedby"] = playerName;
-    this.actor.update(update);
-  }
-
-
-  async _listenAssociatedBystander(event) {
-    event.preventDefault();
-    const relationshipId = event.currentTarget.dataset.relationship;
-    if (!relationshipId) { return }
-    const relationship = this.actor.system.reality.relationships[relationshipId];
-    let bystanderId = event.currentTarget.dataset.bystander;
-
-    if (bystanderId) {
-      const bystander = await game.actors.get(bystanderId);
-      if (bystander) {
-        bystander.sheet.render(true);
-        return;
-      }
-      else {
-        const update = {};
-        update["system.reality.relationships." + relationshipId + ".bystanderId"] = null;
-        this.actor.update(update);
-        bystanderId = null;
+    // the boxes of the tracks come from a shared template, so they do not have actions
+    const tracks = {
+      ".worklife": this._onClickWorklife,
+      ".peerreview": this._onClickPeerReview,
+      ".abilitytrack": this._onClickAbilityTrack,
+      ".realitytrigger": this._onClickRealityTrigger,
+      ".connection-box": this._onClickConnectionTrack,
+      ".requisition-box": this._onClickRequisitionUse,
+      ".timebox": this._onClickTimeTrack
+    };
+    for (const [selector, listener] of Object.entries(tracks)) {
+      for (const box of this.element.querySelectorAll(selector + ".track-action")) {
+        box.addEventListener("click", listener.bind(this));
       }
     }
 
-    const buttons = [
-      {
-        action: 'create',
-        label: game.i18n.localize("TA.Agent.BystanderCreate")
-      },
-      {
-        action: 'cancel',
-        label: game.i18n.localize("TA.Action.Cancel")
-      }
-    ];
-
-    // check if there is an existing Bystander with the same name
-    bystanderId = null;
-    if (relationship.name != "Relationship") {
-     const matches = game.actors.filter(actor => actor.type === "Bystander" && actor.name == relationship.name);
-      if (matches.length > 0) {
-        bystanderId = matches[0].id;
-        buttons.unshift({
-          action: 'match',
-          label: game.i18n.localize("TA.Agent.BystanderMatch")
+    // these fields are updated on their own instead of submitting the form
+    const fields = {
+      ".recordPerformance": this._onChangePerformance,
+      ".qacurr": this._onChangeQACurrent,
+      ".qamax": this._onChangeQAMax,
+      ".setPracticed": this._onChangePracticed,
+      ".playedby": this._onChangePlayedBy,
+      ".requisitionNote": this._onChangeRequisitionNote,
+      ".playwallReference": this._onChangePlaywallReference
+    };
+    for (const [selector, listener] of Object.entries(fields)) {
+      for (const input of this.element.querySelectorAll(selector)) {
+        input.addEventListener("change", event => {
+          event.stopPropagation();
+          listener.call(this, event);
         });
       }
-      else {
-        bystanderId = null;
-      }
-    }
-
-    let player = game.users.getName(relationship.playedby);
-    if (player) {
-      player = player.id;
-    }
-    else {
-      player = null;
-    }
-
-    new foundry.applications.api.DialogV2({
-      window: { title: game.i18n.localize("TA.Dialog.Notification") },
-      modal: true,
-      content: bystanderId ? game.i18n.localize("TA.Agent.BystanderMatched") : game.i18n.localize("TA.Agent.BystanderUnmatched"),
-      position: {
-        "width": 600
-      },
-      buttons: buttons,
-      submit: result => {
-        switch (result) {
-          case "match": {
-            const update = {};
-            update["system.reality.relationships." + relationshipId + ".bystanderId"] = bystanderId;
-            this.actor.update(update);
-            // set permissions
-            if (relationship.playedby != "GM") {
-              if (player && game.user.isGM) {
-                const permission = {};
-                permission["ownership." + player] = CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER;
-                const npc = game.actors.get(bystanderId);
-                npc.update(permission);
-              }
-            }
-            game.actors.get(bystanderId).sheet.render(true);
-            break;
-          }
-
-          case "create": {
-            const params = {
-              name: relationship.name,
-              type: "Bystander",
-              "system.description": relationship.description
-            }
-            if (player && game.user.isGM) {
-              params["ownership." + player] = CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER;
-            }
-
-            const bystander = Actor.create(params);
-            bystander.then(result => {
-              const update = {};
-              update["system.reality.relationships." + relationshipId + ".bystanderId"] = result.id;
-              this.actor.update(update);
-              game.actors.get(result.id).sheet.render(true);
-            })
-            break;
-          }
-
-          case "cencel":
-            break;
-          }
-      }
-    }).render({ force: true });
-  }
-
-
-  async _listenTimeTrack(event) {
-    event.preventDefault();
-    const value = Number(event.currentTarget.dataset.value);
-    const context = event.currentTarget.parentElement.dataset.type;
-    const track = this.actor.system.agency.time;
-    const update = {};
-
-    if (value == track) { // unselect value
-      update["system.agency.time"] = value - 1;
-    }
-    else if (value == track + 1) { // select new value
-      update["system.agency.time"] = value;
-    }
-    this.actor.update(update);
-  }
-
-  /* // no longer needed
-  async _listenResyncPlaywall(event) {
-    game.ta.helpers.taHelper.resyncPlaywall(this.actor.id, false);
-  }
-  */
-
-
-  async _listenPlaywallReferenceChange(event) {
-    event.preventDefault();
-    const oldSet = new Set(event.target.dataset.list.split(/\s*[,;]\s*/).filter(item => item != ""));
-    const newSet = new Set(event.target.value.split(/\s*[,;]\s*/).filter(item => item != ""));
-    const added = [...newSet].filter((item) => !oldSet.has(item));
-    const deleted = [...oldSet].filter((item) => !newSet.has(item));
-
-    // adds
-    for(let pw of added) {
-      const journal = game.ta.helpers.taHelper.playwallPage(pw);
-      if (journal.page) {
-        const page = game.journal.get(journal.journal).pages.get(journal.page);
-        let context = page.system.aspect;
-        this.actor.addPlaywall(pw, context, {});
-      }
-    }
-
-    // deletes
-    for(let pw of deleted) {
-      this.actor.removePlaywall(pw);
-    }
-  }
-  
-
-  async _listenRequisitionNote(event) {
-    event.preventDefault();
-    const id = event.target.dataset.id;
-    const requisition = this.actor.items.get(id);
-    if (requisition) {
-      const value = event.target.value;
-      requisition.update({"system.notes": value});
     }
   }
 
+  /* -------------------------------------------- */
+  /*  Helpers                                     */
+  /* -------------------------------------------- */
 
-  async _listenRecordPerformance(event) {
-    const actor = this.actor;
-    const context = event.target.dataset.context;
-    const old = Number(event.target.dataset.old);
-    const value = Number(event.target.value);
-    const update = {};
-
-    if (value > old) {
-      update["system.mission." + context] = Number(actor.system.mission[context]) + value - old;
-    }
-    if (value > Number(actor.system.agency.career[context])) {
-      update["system.agency.career." + context] = value;
-    }
-    actor.update(update);
+  /**
+   * Value of a track after clicking one of its boxes: the last one is unchecked and the next one is checked
+   * @param {number} value      The clicked box
+   * @param {number} current    The current value of the track
+   * @returns {number|null}     Null if the click does not change the track
+   */
+  static _toggleTrack(value, current) {
+    if (value == current) { return value - 1 }
+    if (value == current + 1) { return value }
+    return null;
   }
 
-
-  async _listenAbilityTrack(event) {
-    event.preventDefault();
-    const context = event.currentTarget.dataset;
-    const value = Number(context.value);
-    const ability = this.actor.items.get(context.id);
-    const track = ability.system.track;
-
-    const update = {};
-    if (value == track.value) { // unselect value
-      update["system.track.value"] = value - 1;
-    }
-    else if (value == track.value + 1) { // select new value
-      update["system.track.value"] = value;
-    }
-    ability.update(update);
-  }
-
-  
-  async _listenSpecialDice(event) {
-    event.preventDefault();
-    const target = $(event.target);
-    const parent = $(event.currentTarget);
-    const type = target.data("type");
-    if (!type) { return }
-
-    if (type == "d20") {
-      game.ta.helpers.taDice.rollD20({
-        actor: this.actor,
-        quality: null,
-        supplement: null,
-        burnout: 0
-      });
-    }
-    else if (type != "d8") {
-      if (target.hasClass("blink")) {
-        target.removeClass("blink")
-        parent.data(type, false);
-      }
-      else {
-        target.addClass("blink")
-        parent.data(type, true);
-      }
-    }
-  }
-
-  
-  async _listenQACurrent(event) {
-    event.preventDefault();
-    const target = event.target;
-    const data = this.actor.system;
-    const quality = target.dataset.quality;
-    const update = {};
-    if (target.value > data.qa[quality].max) {
-      target.value = data.qa[quality].max;
-    }
-    update["system.qa." + quality + ".value"] = Number(target.value);
-    this.actor.update(update);
-  }
-
-  
-  async _listenQAMax(event) {
-    event.preventDefault();
-    const target = event.target;
-    const data = this.actor.system;
-    const quality = target.dataset.quality;
-    const update = {};
-    update["system.qa." + quality + ".max"] = Number(target.value);
-    if (data.qa[quality].value > target.value) {
-      update["system.qa." + quality + ".value"] = Number(target.value);
-    }
-    this.actor.update(update);
-  }
-
-  
-  async _listenShowPlaywall(event) {
-    event.preventDefault();
-    game.ta.helpers.taHelper.togglePlaywall();
-  }
-
-
-  async _listenGotoPlaywall(event) {
-    event.preventDefault();
-    const playwall = event.target.dataset.playwall;
-    game.ta.helpers.taHelper.gotoPlaywall(playwall);
-  }
-
-
-  async _listenTogglePlaywallLock(event) {
-    event.preventDefault();
-    const status = this.actor.system.achievementsLocked;
-    this.actor.update({
-      "system.achievementsLocked": !status
-    });
-  }
-
-
-  async _listenPeerReview(event) {
-    event.preventDefault();
-    const context = event.currentTarget.dataset;
-    const value = Number(context.value);
-    const ability = this.actor.items.get(context.id);
-    const track = ability.system.improvement.answers[context.name].track;
-    const playwall = track.milestones[String(value)];
-
-    const update = {};
-    const actorUpdate = {};
-    if (value == track.value) { // unselect value
-      update["system.improvement.answers." + context.name + ".track.value"] = value - 1;
-      if (playwall) {
-        //actorUpdate["system.achievements.anomaly.-=" + playwall] = null;
-        game.ta.helpers.taHelper.removePlaywall(this.actor.id, playwall);
-        //this.actor.removePlaywall(playwall);
-      }
-    }
-    else if (value == track.value + 1) { // select new value
-      update["system.improvement.answers." + context.name + ".track.value"] = value;
-      if (playwall) {
-        //actorUpdate["system.achievements.anomaly." + playwall] = {};
-        game.ta.helpers.taHelper.addPlaywall(this.actor.id, playwall, "anomaly", {});
-        //this.actor.addPlaywall(playwall, "anomaly", {});
-      }
-    }
-    ability.update(update);
-    this.actor.update(actorUpdate);
-  }
-
-
-  async _listenTogglePeerReview(event) {
-    event.preventDefault();
-    const id = event.currentTarget.dataset.id;
-    const ability = this.actor.items.get(id);
-    ability.update({
-      "system.improvement.visible": !ability.system.improvement.visible
-    });
-  }
-
-
-  async _listenDeleteAbility(event) {
-    event.preventDefault();
-
-    const proceed = await foundry.applications.api.DialogV2.confirm({
+  /**
+   * @param {string} [content]
+   * @returns {Promise<boolean>}
+   */
+  async _confirmDelete(content = game.i18n.localize("TA.Dialog.DeleteConfirm")) {
+    return foundry.applications.api.DialogV2.confirm({
       window: { title: game.i18n.localize("TA.Dialog.Confirm.Header") },
-      content: game.i18n.localize("TA.Dialog.DeleteConfirm"),
+      content: content,
       rejectClose: false,
       modal: true
     });
-
-    if (proceed) {
-      const id = event.target.dataset.id;
-      const playwall = this.actor.items.get(id).system.reference;
-      if (playwall == "") {
-        this.actor.deleteEmbeddedDocuments('Item', [id]);
-      }
-      else {
-        this.actor.removePlaywall(playwall);
-      }
-    };
   }
 
-
-  async _listenSetPracticed(event) {
-    event.preventDefault();
-    const id = event.target.dataset.id;
-    const state = event.target.checked;
-    const ability = this.actor.items.get(id);
-    ability.update({
-      "system.improvement.practiced": state
-    });
-  }
-
-
-  async _listenRequisitionUse(event) {
-    event.preventDefault();
-    const data = event.currentTarget.dataset;
-    const value = Number(data.value);
-    const id = data.id;
-    const requisition = this.actor.items.get(id);
-    const uses = requisition.system.used;
-    
-    if (value == uses) { // unselect value
-      requisition.update({"system.used": value - 1});
-    }
-    else if (value == uses + 1) { // select new value
-      requisition.update({"system.used": value});
-    }
-  }
-
-
-  async _listenConnectionTrack(event) {
-    event.preventDefault();
-    const value = Number(event.currentTarget.dataset.value);
-    const id = event.currentTarget.dataset.id;
-    const relationship = this.actor.system.reality.relationships[id];
-    const trackValue = relationship.track.value;
-    const update = {};
-    const updatePath = "system.reality.relationships." + id;
-
-    if (value == trackValue) { // unselect value
-      update[updatePath + ".track.value"] = value - 1;
-      if (relationship.type == "relationship" && (value - 1 == relationship.track.size - 1)) {
-        update[updatePath + ".network"] = false;
-      }
-    }
-    else if (value == trackValue + 1) { // select new value
-      update[updatePath + ".track.value"] = value;
-      if (relationship.type == "relationship" && value == relationship.track.size) {
-        update[updatePath + ".network"] = true;
-      }
-    }
-    this.actor.update(update);
-  }
-
-
-  async _listenConnectionBonusAction(event) {
-    event.preventDefault();
-    const id = event.currentTarget.dataset.id;
-    const relationship = this.actor.system.reality.relationships[id];
-
-    let msg = game.i18n.localize("TA.Agent.ActivateConnectionBonus");
-    msg = msg.replaceAll("[relationship]", relationship.name);
-    msg = msg.replaceAll("[bonus]", event.currentTarget.innerText);
-    msg = '<span>' + msg + '</span>';
-
+  /**
+   * Create a chat message from the agent
+   * @param {object} ta    Content of the "ta" flags
+   */
+  _createMessage(ta) {
     game.ta.entities.taChatMessage.create({
       user: game.user.id,
       style: CONST.CHAT_MESSAGE_STYLES.OOC,
       sound: CONFIG.sounds.notify,
       speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      flags: {
-        ta: {
-          message: msg
-        }
-      },
+      flags: { ta: ta }
     });
-
-    const update = {};
-    update["system.reality.relationships." + id + '.active'] = false;
-    this.actor.update(update);
   }
 
+  /* -------------------------------------------- */
+  /*  Profile                                     */
+  /* -------------------------------------------- */
 
-  async _listenDeleteRelationship(event) {
-    event.preventDefault();
-    const proceed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: game.i18n.localize("TA.Dialog.Confirm.Header") },
-      content: '<div style="text-align: center">' + game.i18n.localize("TA.Dialog.DeleteConfirm") + "</div>",
-      rejectClose: false,
-      modal: true
-    });
-
-    if (proceed) {
-      const update = {};
-      update["system.reality.relationships." + event.target.dataset.id] = new foundry.data.operators.ForcedDeletion();
-      this.actor.update(update);
-    };
-  }
-
-  async _listenAddRelationship(event) {
-    event.preventDefault();
-    const update = {};
-    const type = event.target.dataset.type;
-    const id = foundry.utils.randomID();
-    const track = foundry.utils.deepClone(game.ta.config.templates.track);
-
-    let name = "";
-    switch(type) {
-      case "relationship": {
-        name = game.i18n.localize("TA.Agent.Relationship");
-        track.size = 9;
-        track.milestones = {"9": "Network"};
-        break;
-      }
-      case "tether": {
-        name = game.i18n.localize("TA.Agent.Tether");
-        track.size = 30;
-        track.milestones = {"30": "Permanent"};
-        break;
-      }
-      case "fugitive": {
-        name = game.i18n.localize("TA.Agent.FugitiveAnomaly");
-        track.size = 9;
-        track.milestones = {"9": "Ability"};
-        break;
-      }
-    }
-
-    update["system.reality.relationships." + id] = {
-      id: id,
-      name: name,
-      description: "",
-      track: track,
-      active: false,
-      network: false,
-      type: type,
-      hasBenefit: type == "relationship",
-      bonus: "",
-      bystanderId: null,
-      playedby: "GM"
-    };
-    this.actor.update(update);
-  }
-
-
-  async _listenRealityTrigger(event) {
-    event.preventDefault();
-    const value = Number(event.currentTarget.dataset.value);
-    const context = event.currentTarget.parentElement.dataset.type;
-    const track = this.actor.system.reality.triggerValue;
-    const update = {};
-
-    if (value == track) { // unselect value
-      update["system.reality.triggerValue"] = value - 1;
-    }
-    else if (value == track + 1) { // select new value
-      update["system.reality.triggerValue"] = value;
-    }
-    this.actor.update(update);
-  }
-
-
-  async _listenDeleteRequisition(event) {
-    event.preventDefault();
-
-    const proceed = await foundry.applications.api.DialogV2.confirm({
-      window: { title: game.i18n.localize("TA.Dialog.Confirm.Header") },
-      content: game.i18n.localize("TA.Dialog.DeleteConfirm"),
-      rejectClose: false,
-      modal: true
-    });
-
-    if (proceed) {
-      const id = event.target.dataset.id;
-      this.actor.deleteEmbeddedDocuments('Item', [id])
-    };
-  }
-
-
-  async _listenWorklife(event) {
-    event.preventDefault();
-    const value = Number(event.currentTarget.dataset.value);
-    const context = event.currentTarget.parentElement.dataset.type;
-    const worklife = this.actor.system[context].workLife;
-    const playwall = game.ta.config.playwall[context].worklife[String(value)];
-    const update = {};
-
-    if (value == worklife.value) { // unselect value
-      update["system." + context + ".workLife.value"] = value - 1;
-      if (playwall) { 
-        game.ta.helpers.taHelper.removePlaywall(this.actor.id, playwall);
-        //this.actor.removePlaywall(playwall)
-      }
-    }
-    else if (31 - value == worklife.strikes) { // unselect strike
-      update["system." + context + ".workLife.strikes"] = worklife.strikes - 1;
-    }
-    else if ((value == worklife.value + 1) && (31 - value == worklife.strikes + 1)) { // last box left
-      new foundry.applications.api.DialogV2({
-        window: { title: game.i18n.localize("TA.Dialog.Notification") },
-        modal: true,
-        content: '<div class="center">Do you want this box to be checked or struck?</div>',
-        buttons: [
-          {
-            action: 'check',
-            label: 'Checked',
-            default: true,
-          },
-          {
-            action: 'struck',
-            label: 'Struck'
-          }
-        ],
-        submit: result => {
-          switch (result) {
-            case "check":
-              update["system." + context + ".workLife.value"] = value;
-              if (playwall) {
-                game.ta.helpers.taHelper.addPlaywall(this.actor.id, playwall, context, {});
-                //this.actor.addPlaywall(playwall, context, {});
-              }
-              break;
-            case "struck":
-              update["system." + context + ".workLife.strikes"] = worklife.strikes + 1;
-              break;
-            }
-            this.actor.update(update);
-        }
-      }).render({ force: true });    
-    }
-    else if (value == worklife.value + 1) { // select new value
-      update["system." + context + ".workLife.value"] = value;
-      if (playwall) {
-        game.ta.helpers.taHelper.addPlaywall(this.actor.id, playwall, context, {});
-        //this.actor.addPlaywall(playwall, context, {});
-      }
-    }
-    else if (31 - value == worklife.strikes + 1) { // select new strike
-      update["system." + context + ".workLife.strikes"] = worklife.strikes + 1;
-    }
-    this.actor.update(update);
+  /** @this {taAgentSheet} */
+  static async _onQualityCheck(event, target) {
+    if (!this.isEditable) { return }
+    document.activeElement.blur();
+    const data = target.dataset;
+    await this.resolveDiceAction("d4", { data: data, quality: data.qa });
   }
 
 
   async resolveDiceAction(dicetype, options) {
     const actorData = this.actor.system;
     const data = options.data;
-    const quality = actorData.qa[options.quality];
-    quality.id = options.quality;
-    const burnout = this.actor.system.burnoutRelease ? 0 :
+    const quality = { ...actorData.qa[options.quality], id: options.quality };
+    const burnout = actorData.burnoutRelease ? 0 :
       (quality.value == 0 ? 1 : 0) +
-      this.actor.system.burnout +
+      actorData.burnout +
       (data.action == "ata" ? Number(game.settings.get("triangleagency", "burnout")) : 0);
 
     let msg = "";
@@ -1073,7 +490,7 @@ export class taAgentSheet extends foundry.appv1.sheets.ActorSheet {
         break;
       }
 
-      case "anomaly-ability": {// what it says on the tin
+      case "anomaly-ability": { // what it says on the tin
         const ability = this.actor.items.get(data.abilityid);
         msg = game.i18n.localize("TA.Agent.UseAbilityMsg");
         msg = msg.replaceAll("[quality]", game.i18n.localize("TA.Quality." + data.qa));
@@ -1083,36 +500,24 @@ export class taAgentSheet extends foundry.appv1.sheets.ActorSheet {
           msg += "<div>" + ability.system.chat + "</div>";
         }
 
-        let hasD6 = false;
-        if (actorData.dice.d6) {
-          hasD6 = $(this.form).find("#hasD6").hasClass("blink");
-        }
-        if (actorData.dice.d10 && $(this.form).find("#hasD10").hasClass("blink")) {
-          game.ta.helpers.taDice.rollD10({
-            actor: this.actor,
-            quality: quality,
-            supplement: hasD6 ? "d6" : undefined,
-            burnout: burnout,
-            message: msg,
-            action: "anomaly",
-            ability: ability
-          });
-          $(this.form).find("#hasD10").removeClass("blink");
-        }
-        else {
-          game.ta.helpers.taDice.rollD4({
-            actor: this.actor,
-            quality: quality,
-            supplement: hasD6 ? "d6" : undefined,
-            burnout: burnout,
-            message: msg,
-            action: "anomaly",
-            ability: ability
-          });
-        }
+        const hasD6 = actorData.dice.d6 && this._anomalyDice.d6;
+        const hasD10 = actorData.dice.d10 && this._anomalyDice.d10;
+        const roll = {
+          actor: this.actor,
+          quality: quality,
+          supplement: hasD6 ? "d6" : undefined,
+          burnout: burnout,
+          message: msg,
+          action: "anomaly",
+          ability: ability
+        };
+        if (hasD10) { game.ta.helpers.taDice.rollD10(roll) }
+        else { game.ta.helpers.taDice.rollD4(roll) }
 
-        if (hasD6) {
-          $(this.form).find("#hasD6").removeClass("blink");
+        // the special dice have been used
+        if (hasD6 || hasD10) {
+          this._anomalyDice = { d6: false, d10: false };
+          this.render();
         }
 
         ability.update({"system.improvement.practiced": true});
@@ -1120,208 +525,591 @@ export class taAgentSheet extends foundry.appv1.sheets.ActorSheet {
       }
     }
 
-    if (this.actor.system.burnoutRelease) {
-      this.actor.update({"system.burnoutRelease": false});
+    if (actorData.burnoutRelease) {
+      await this.actor.update({"system.burnoutRelease": false});
     }
   }
 
 
-  async _listenQualityCheck(event) {
-    event.preventDefault();
-    document.activeElement.blur();
-    const data = event.currentTarget.dataset;
+  /** @this {taAgentSheet} */
+  static async _onSetQAPip(event, target) {
+    if (!this.isEditable) { return }
 
-    this.resolveDiceAction(
-      "d4",
-      {
-        data: data,
-        quality: data.qa
-      }
-    );
+    const pip = Number(event.target.dataset.value);
+    const quality = target.dataset.qa;
+    const { value, max } = this.actor.system.qa[quality];
+
+    // ignore the gaps between the pips, and those over the maximum
+    if (!pip || pip > Number(max)) { return }
+
+    // was the last pip clicked and active?
+    await this.actor.update({["system.qa." + quality + ".value"]: pip == value ? pip - 1 : pip});
   }
 
 
-  async _listenLifeInsurance(event) {
-    event.preventDefault();
-    //document.activeElement.blur();
+  /** @this {taAgentSheet} */
+  static async _onResetQAs(event, target) {
+    if (!this.isEditable) { return }
 
-    let msg = '<span>' + game.i18n.localize("TA.Agent.LifeInsuranceMsg") + '</span>';
-    game.ta.entities.taChatMessage.create({
-      user: game.user.id,
-      style: CONST.CHAT_MESSAGE_STYLES.OOC,
-      sound: CONFIG.sounds.notify,
-      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      flags: {
-        ta: {
-          message: msg
-        }
-      },
+    const update = {};
+    for (const [quality, { value, max }] of Object.entries(this.actor.system.qa)) {
+      if (value != max) { update["system.qa." + quality + ".value"] = max }
+    }
+    await this.actor.update(update);
+  }
+
+
+  async _onChangeQACurrent(event) {
+    const quality = event.target.dataset.quality;
+    const max = Number(this.actor.system.qa[quality].max);
+    const value = Math.min(Number(event.target.value), max);
+    event.target.value = value;
+    await this.actor.update({["system.qa." + quality + ".value"]: value});
+  }
+
+
+  async _onChangeQAMax(event) {
+    const quality = event.target.dataset.quality;
+    const max = Number(event.target.value);
+    const update = {["system.qa." + quality + ".max"]: max};
+    if (this.actor.system.qa[quality].value > max) {
+      update["system.qa." + quality + ".value"] = max;
+    }
+    await this.actor.update(update);
+  }
+
+
+  /**
+   * Commendations and demerits are also added to the mission and career records
+   */
+  async _onChangePerformance(event) {
+    const context = event.target.dataset.context;
+    const { agency, mission } = this.actor.system;
+    const old = Number(agency[context]);
+    const value = Number(event.target.value);
+
+    const update = {["system.agency." + context]: value};
+    if (value > old) {
+      update["system.mission." + context] = Number(mission[context]) + value - old;
+    }
+    if (value > Number(agency.career[context])) {
+      update["system.agency.career." + context] = value;
+    }
+    await this.actor.update(update);
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onLifeInsurance(event, target) {
+    if (!this.isEditable) { return }
+
+    this._createMessage({
+      message: '<span>' + game.i18n.localize("TA.Agent.LifeInsuranceMsg") + '</span>'
     });
-
-    this.actor.update({
+    await this.actor.update({
       "system.agency.commendations": this.actor.system.agency.commendations - 5
     });
   }
 
 
-  async _listenConflictResolution(event) {
-    event.preventDefault();
-    //document.activeElement.blur();
-
-    const msg = '<span style="margin-bottom: 4px">' +
-      game.i18n.localize("TA.Agent.ConflictResolutionMsg") +
-      '</span><div id="outcome"></div>';
+  /** @this {taAgentSheet} */
+  static async _onConflictResolution(event, target) {
+    if (!this.isEditable) { return }
 
     const pool = game.ta.helpers.taDice.rollGroup("d4", undefined);
     pool.primary.type = "conflict";
 
-    const template = "systems/triangleagency/templates/part-conflict-outcome.hbs";
-
-    game.ta.entities.taChatMessage.create({
-      user: game.user.id,
-      style: CONST.CHAT_MESSAGE_STYLES.OOC,
-      sound: CONFIG.sounds.notify,
-      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      flags: {
-        ta: {
-          dice: "conflict",
-          outcome: pool,
-          template: template,
-          message: msg
-        }
-      },
-    });    
+    this._createMessage({
+      dice: "conflict",
+      outcome: pool,
+      template: "systems/triangleagency/templates/part-conflict-outcome.hbs",
+      message: '<span style="margin-bottom: 4px">' +
+        game.i18n.localize("TA.Agent.ConflictResolutionMsg") +
+        '</span><div id="outcome"></div>'
+    });
   }
 
 
-  async _listenResetQAs(event) {
-    event.preventDefault();
-    //document.activeElement.blur();
+  /** @this {taAgentSheet} */
+  static async _onRollSkillCheck(event, target) {
+    if (!this.isEditable) { return }
 
-    const updates = {};
-    Object.keys(this.actor.system.qa).forEach(quality => {
-      const max = this.actor.system.qa[quality].max;
-      if (this.actor.system.qa[quality].value != max) {
-        updates["system.qa." + quality + ".value"] = max;
+    game.ta.helpers.taDice.rollD20({
+      actor: this.actor,
+      quality: null,
+      supplement: null,
+      burnout: 0
+    });
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onShowPlaywall(event, target) {
+    game.ta.helpers.taHelper.togglePlaywall();
+  }
+
+
+  async _onClickRealityTrigger(event) {
+    const value = taAgentSheet._toggleTrack(Number(event.currentTarget.dataset.value), this.actor.system.reality.triggerValue);
+    if (value === null) { return }
+    await this.actor.update({"system.reality.triggerValue": value});
+  }
+
+  /* -------------------------------------------- */
+  /*  Work/Life                                   */
+  /* -------------------------------------------- */
+
+  async _onClickWorklife(event) {
+    const value = Number(event.currentTarget.dataset.value);
+    const context = event.currentTarget.parentElement.dataset.type;
+    const worklife = this.actor.system[context].workLife;
+    const playwall = game.ta.config.playwall[context].worklife[String(value)];
+    const path = "system." + context + ".workLife.";
+
+    const check = () => {
+      if (playwall) { game.ta.helpers.taHelper.addPlaywall(this.actor.id, playwall, context, {}) }
+      return this.actor.update({[path + "value"]: value});
+    };
+    const strike = () => this.actor.update({[path + "strikes"]: worklife.strikes + 1});
+
+    const canCheck = value == worklife.value + 1;
+    const canStrike = 31 - value == worklife.strikes + 1;
+
+    if (value == worklife.value) { // unselect value
+      if (playwall) { game.ta.helpers.taHelper.removePlaywall(this.actor.id, playwall) }
+      await this.actor.update({[path + "value"]: value - 1});
+    }
+    else if (31 - value == worklife.strikes) { // unselect strike
+      await this.actor.update({[path + "strikes"]: worklife.strikes - 1});
+    }
+    else if (canCheck && canStrike) { // last box left
+      new foundry.applications.api.DialogV2({
+        window: { title: game.i18n.localize("TA.Dialog.Notification") },
+        modal: true,
+        content: '<div class="center">Do you want this box to be checked or struck?</div>',
+        buttons: [
+          {
+            action: 'check',
+            label: 'Checked',
+            default: true,
+          },
+          {
+            action: 'struck',
+            label: 'Struck'
+          }
+        ],
+        submit: result => {
+          if (result == "check") { check() }
+          else if (result == "struck") { strike() }
+        }
+      }).render({ force: true });
+    }
+    else if (canCheck) { await check() }
+    else if (canStrike) { await strike() }
+  }
+
+  /* -------------------------------------------- */
+  /*  Anomaly                                     */
+  /* -------------------------------------------- */
+
+  /** @this {taAgentSheet} */
+  static async _onToggleDie(event, target) {
+    if (!this.isEditable) { return }
+    const type = target.dataset.type;
+    this._anomalyDice[type] = !this._anomalyDice[type];
+    target.classList.toggle("blink", this._anomalyDice[type]);
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onDeleteAbility(event, target) {
+    if (!this.isEditable || !(await this._confirmDelete())) { return }
+
+    const id = target.dataset.id;
+    const playwall = this.actor.items.get(id).system.reference;
+    if (playwall == "") {
+      await this.actor.deleteEmbeddedDocuments('Item', [id]);
+    }
+    else {
+      await this.actor.removePlaywall(playwall);
+    }
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onTogglePeerReview(event, target) {
+    if (!this.isEditable) { return }
+    const ability = this.actor.items.get(target.dataset.id);
+    await ability.update({"system.improvement.visible": !ability.system.improvement.visible});
+  }
+
+
+  async _onChangePracticed(event) {
+    const ability = this.actor.items.get(event.target.dataset.id);
+    await ability.update({"system.improvement.practiced": event.target.checked});
+  }
+
+
+  async _onClickAbilityTrack(event) {
+    const { id, value } = event.currentTarget.dataset;
+    const ability = this.actor.items.get(id);
+    const newValue = taAgentSheet._toggleTrack(Number(value), ability.system.track.value);
+    if (newValue === null) { return }
+    await ability.update({"system.track.value": newValue});
+  }
+
+
+  async _onClickPeerReview(event) {
+    const { id, name, value } = event.currentTarget.dataset;
+    const ability = this.actor.items.get(id);
+    const answer = ability.system.improvement.answers[name];
+    const newValue = taAgentSheet._toggleTrack(Number(value), answer.track.value);
+    if (newValue === null) { return }
+
+    const playwall = this._getPeerReviewMilestones(answer)[value];
+    if (playwall) {
+      if (newValue > answer.track.value) {
+        game.ta.helpers.taHelper.addPlaywall(this.actor.id, playwall, "anomaly", {});
+      }
+      else {
+        game.ta.helpers.taHelper.removePlaywall(this.actor.id, playwall);
+      }
+    }
+    await ability.update({["system.improvement.answers." + name + ".track.value"]: newValue});
+  }
+
+  /* -------------------------------------------- */
+  /*  Reality                                     */
+  /* -------------------------------------------- */
+
+  /** @this {taAgentSheet} */
+  static async _onAddRelationship(event, target) {
+    if (!this.isEditable) { return }
+
+    const type = target.dataset.type;
+    const { name, size, milestone } = {
+      relationship: { name: "TA.Agent.Relationship", size: 9, milestone: "Network" },
+      tether: { name: "TA.Agent.Tether", size: 30, milestone: "Permanent" },
+      fugitive: { name: "TA.Agent.FugitiveAnomaly", size: 9, milestone: "Ability" }
+    }[type];
+
+    const track = foundry.utils.deepClone(game.ta.config.templates.track);
+    track.size = size;
+    track.milestones = { [size]: milestone };
+
+    const id = foundry.utils.randomID();
+    await this.actor.update({
+      ["system.reality.relationships." + id]: {
+        id: id,
+        name: game.i18n.localize(name),
+        description: "",
+        track: track,
+        active: false,
+        network: false,
+        type: type,
+        hasBenefit: type == "relationship",
+        bonus: "",
+        bystanderId: null,
+        playedby: "GM"
       }
     });
-    this.actor.update(updates);
   }
 
 
-  async _listenSetQAPip(event) {
-    event.preventDefault();
-    //document.activeElement.blur();
+  /** @this {taAgentSheet} */
+  static async _onDeleteRelationship(event, target) {
+    if (!this.isEditable) { return }
 
-    const quality = event.currentTarget.dataset.qa;
-    let pip = Number(event.target.dataset.value);
-    const currentPip = this.actor.system.qa[quality].value;
-    const updates = {};
-
-    // can QAs go higher than max?
-    const max = Number(this.actor.system.qa[quality].max);
-    if (pip > max) { return };
-
-    // was the last pip clicked and active?
-    if (pip == currentPip) { pip = pip - 1 }
-
-    updates["system.qa." + quality + ".value"] = pip;
-    this.actor.update(updates);
+    const content = '<div style="text-align: center">' + game.i18n.localize("TA.Dialog.DeleteConfirm") + "</div>";
+    if (!(await this._confirmDelete(content))) { return }
+    await this.actor.update({
+      ["system.reality.relationships." + target.dataset.id]: new foundry.data.operators.ForcedDeletion()
+    });
   }
 
 
-  async _onDropItem(event, data) {
-    const item = await fromUuid(data.uuid);
+  async _onClickConnectionTrack(event) {
+    const { id, value } = event.currentTarget.dataset;
+    const { type, track } = this.actor.system.reality.relationships[id];
+    const newValue = taAgentSheet._toggleTrack(Number(value), track.value);
+    if (newValue === null) { return }
+
+    const path = "system.reality.relationships." + id;
+    const update = {[path + ".track.value"]: newValue};
+    // the last box of the track adds the relationship to the network
+    if (type == "relationship" && Number(value) == track.size) {
+      update[path + ".network"] = newValue == track.size;
+    }
+    await this.actor.update(update);
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onConnectionBonus(event, target) {
+    if (!this.isEditable) { return }
+
+    const id = target.dataset.id;
+    const relationship = this.actor.system.reality.relationships[id];
+
+    let msg = game.i18n.localize("TA.Agent.ActivateConnectionBonus");
+    msg = msg.replaceAll("[relationship]", relationship.name);
+    msg = msg.replaceAll("[bonus]", target.innerText);
+    this._createMessage({ message: '<span>' + msg + '</span>' });
+
+    await this.actor.update({["system.reality.relationships." + id + ".active"]: false});
+  }
+
+
+  async _onChangePlayedBy(event) {
+    const relationshipId = event.target.dataset.relationshipid;
+    const playerName = event.target.value;
+    const { bystanderId, playedby } = this.actor.system.reality.relationships[relationshipId];
+
+    // set the Bystander permissions, if necessary
+    if (bystanderId && game.actors.get(bystanderId)) {
+      const setPermissions = (name, level) => {
+        const player = name && name != "GM" ? game.users.getName(name) : null;
+        if (player) { game.ta.helpers.taHelper.setObjectPermissions("Actor", bystanderId, player.id, level) }
+      };
+      setPermissions(playedby, null);
+      setPermissions(playerName, CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER);
+    }
+
+    await this.actor.update({["system.reality.relationships." + relationshipId + ".playedby"]: playerName});
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onShowBystander(event, target) {
+    if (!this.isEditable) { return }
+
+    const relationshipId = target.dataset.relationship;
+    const relationship = this.actor.system.reality.relationships[relationshipId];
+    const path = "system.reality.relationships." + relationshipId + ".bystanderId";
+
+    if (relationship.bystanderId) {
+      const bystander = game.actors.get(relationship.bystanderId);
+      if (bystander) {
+        bystander.sheet.render({ force: true });
+        return;
+      }
+      await this.actor.update({[path]: null});
+    }
+
+    const buttons = [
+      {
+        action: 'create',
+        label: game.i18n.localize("TA.Agent.BystanderCreate")
+      },
+      {
+        action: 'cancel',
+        label: game.i18n.localize("TA.Action.Cancel")
+      }
+    ];
+
+    // check if there is an existing Bystander with the same name
+    const match = relationship.name != "Relationship" ?
+      game.actors.find(actor => actor.type === "Bystander" && actor.name == relationship.name) : null;
+    if (match) {
+      buttons.unshift({
+        action: 'match',
+        label: game.i18n.localize("TA.Agent.BystanderMatch")
+      });
+    }
+
+    const player = game.user.isGM ? game.users.getName(relationship.playedby) : null;
+    const ownership = player ? { [player.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER } : {};
+
+    new foundry.applications.api.DialogV2({
+      window: { title: game.i18n.localize("TA.Dialog.Notification") },
+      modal: true,
+      content: game.i18n.localize(match ? "TA.Agent.BystanderMatched" : "TA.Agent.BystanderUnmatched"),
+      position: {
+        "width": 600
+      },
+      buttons: buttons,
+      submit: async result => {
+        let bystander = null;
+        switch (result) {
+          case "match":
+            bystander = match;
+            if (player) { await bystander.update({ ownership: ownership }) }
+            break;
+
+          case "create":
+            bystander = await Actor.create({
+              name: relationship.name,
+              type: "Bystander",
+              system: { description: relationship.description },
+              ownership: { default: CONST.DOCUMENT_OWNERSHIP_LEVELS.NONE, ...ownership }
+            });
+            break;
+        }
+
+        if (bystander) {
+          await this.actor.update({[path]: bystander.id});
+          bystander.sheet.render({ force: true });
+        }
+      }
+    }).render({ force: true });
+  }
+
+  /* -------------------------------------------- */
+  /*  Competency                                  */
+  /* -------------------------------------------- */
+
+  /** @this {taAgentSheet} */
+  static async _onDeleteRequisition(event, target) {
+    if (!this.isEditable || !(await this._confirmDelete())) { return }
+    await this.actor.deleteEmbeddedDocuments('Item', [target.dataset.id]);
+  }
+
+
+  async _onClickRequisitionUse(event) {
+    const { id, value } = event.currentTarget.dataset;
+    const requisition = this.actor.items.get(id);
+    const newValue = taAgentSheet._toggleTrack(Number(value), requisition.system.used);
+    if (newValue === null) { return }
+    await requisition.update({"system.used": newValue});
+  }
+
+
+  async _onChangeRequisitionNote(event) {
+    const requisition = this.actor.items.get(event.target.dataset.id);
+    await requisition?.update({"system.notes": event.target.value});
+  }
+
+  /* -------------------------------------------- */
+  /*  Notes and Agency                            */
+  /* -------------------------------------------- */
+
+  async _onClickTimeTrack(event) {
+    const value = taAgentSheet._toggleTrack(Number(event.currentTarget.dataset.value), this.actor.system.agency.time);
+    if (value === null) { return }
+    await this.actor.update({"system.agency.time": value});
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onTogglePlaywallLock(event, target) {
+    if (!this.isEditable) { return }
+    await this.actor.update({"system.achievementsLocked": !this.actor.system.achievementsLocked});
+  }
+
+
+  /** @this {taAgentSheet} */
+  static async _onGotoPlaywall(event, target) {
+    game.ta.helpers.taHelper.gotoPlaywall(target.dataset.playwall);
+  }
+
+
+  async _onChangePlaywallReference(event) {
+    const parse = list => new Set(list.split(/\s*[,;]\s*/).filter(item => item != ""));
+    const oldSet = parse(event.target.dataset.list);
+    const newSet = parse(event.target.value);
+
+    // adds
+    for (const code of newSet) {
+      if (oldSet.has(code)) { continue }
+      const reference = game.ta.helpers.taHelper.playwallPage(code);
+      if (reference?.page) {
+        const page = game.journal.get(reference.journal).pages.get(reference.page);
+        this.actor.addPlaywall(code, page.system.aspect, {});
+      }
+    }
+
+    // deletes
+    for (const code of oldSet) {
+      if (!newSet.has(code)) { this.actor.removePlaywall(code) }
+    }
+  }
+
+  /* -------------------------------------------- */
+  /*  Drag and Drop                               */
+  /* -------------------------------------------- */
+
+  /** @override */
+  async _onDropItem(event, item) {
+    if (!this.isEditable) { return null }
     const actor = this.actor;
-    const updates = {};
 
     switch (item.type) {
-      case 'Anomaly':
+      case 'Anomaly': {
         // remove any previous anomaly data
-        let abilities = this.actor.items.filter((item) => item.type === "AnomalyAbility").map(item => item.id);
-        actor.deleteEmbeddedDocuments("Item", abilities);
+        await actor.deleteEmbeddedDocuments("Item", this._getItems("AnomalyAbility").map(ability => ability.id));
 
         // add the default anomaly abilities
-        const embeds = [];
-        game.items.filter((ability) => 
+        const abilities = game.items.filter(ability =>
           ability.type === "AnomalyAbility" &&
           ability.system.anomaly == item.id &&
           ability.system.reference == ""
-        ).forEach(async ability => {
-          const newAbility = await foundry.utils.duplicate(ability);
-          newAbility.flags.ta = {
-            originalId: ability.id
-          }
-          embeds.push(newAbility);
-        });
-        await actor.createEmbeddedDocuments('Item', embeds);
+        );
+        await actor.createEmbeddedDocuments('Item', abilities.map(ability => this._cloneAbility(ability)));
 
-        updates["system.anomaly.name"] = item.name;
-        updates["system.anomaly.type"] = data.uuid;
-        actor.update(updates);
-        break;
+        await actor.update({
+          "system.anomaly.name": item.name,
+          "system.anomaly.type": item.uuid
+        });
+        return item;
+      }
 
       case 'Reality':
-        updates["system.reality.type"] = data.uuid;
-        updates["system.reality.triggerValue"] = 0;
-        actor.update(updates);
-        break;
+        await actor.update({
+          "system.reality.type": item.uuid,
+          "system.reality.triggerValue": 0
+        });
+        return item;
 
-      case 'Competency':
-        const competency = await fromUuid(data.uuid);
-        updates["system.competency.type"] = data.uuid;
-        updates["system.competency.primeDirective"] = item.system.primeDirective;
-        
+      case 'Competency': {
         // add the initial requisition
-        if (competency.system.initialRequisition != "") {
-          const requisition = game.items.get(competency.system.initialRequisition);
-          await actor.createEmbeddedDocuments('Item', [
-              foundry.utils.duplicate(await game.items.get(competency.system.initialRequisition))
-            ]
-          );
+        const requisition = game.items.get(item.system.initialRequisition);
+        if (requisition) {
+          await actor.createEmbeddedDocuments('Item', [requisition.toObject()]);
         }
-        actor.update(updates);
-        break;
+        await actor.update({
+          "system.competency.type": item.uuid,
+          "system.competency.primeDirective": item.system.primeDirective
+        });
+        return item;
+      }
 
       case 'Requisition':
         // only one of distinct Requisition
-        if (actor.items.filter((doc) => doc.type == item.type && doc.name == item.name).length > 0) {
-          return;
-        }
-        await actor.createEmbeddedDocuments('Item', [await foundry.utils.duplicate(item)]);
-        break;
+        if (actor.items.some(doc => doc.type == item.type && doc.name == item.name)) { return null }
+        await actor.createEmbeddedDocuments('Item', [item.toObject()]);
+        return item;
 
-      case 'ConnectionBenefit':
-        // find the current active relationship
-        const tab = this._tabs.filter((tab) => tab._navSelector == ".relationships-nav");
-        if (tab.length > 0 && tab[0].active != "") {
-          const connectionId = tab[0].active;
-          const relationship = this.actor.system.reality.relationships[connectionId];
-          if (relationship.hasBenefit) {
-            const benefit = await fromUuid(data.uuid);
-            const update = {};
-            update["system.reality.relationships." + connectionId + ".bonus"] = benefit.id;
-            this.actor.update(update);
-          }
-        }
-        break;
+      case 'ConnectionBenefit': {
+        // add it to the selected relationship
+        const id = this.tabGroups.relationships;
+        if (!actor.system.reality.relationships[id]?.hasBenefit) { return null }
+        await actor.update({["system.reality.relationships." + id + ".bonus"]: item.id});
+        return item;
+      }
 
       case 'AnomalyAbility':
         // only one of each
-        if ((await actor.items.filter((doc) => doc.type == item.type && doc.flags.ta.originalId == item.id)).length > 0) {
-          return;
-        }
+        if (actor.items.some(doc => doc.type == item.type && doc.flags.ta?.originalId == item.id)) { return null }
         if (item.system.reference != "") {
-          this.actor.addPlaywall(item.system.reference, "anomaly", {})
+          await actor.addPlaywall(item.system.reference, "anomaly", {});
         }
         else {
-          const ability = await foundry.utils.duplicate(item);
-          ability.flags.ta = {
-            originalId: item.id
-          }
-          await actor.createEmbeddedDocuments('Item', [ability]);
+          await actor.createEmbeddedDocuments('Item', [this._cloneAbility(item)]);
         }
-        break;
+        return item;
     }
+
+    return null;
+  }
+
+  /**
+   * Data to copy an ability into the agent, with a reference to the original one
+   * @param {Item} ability
+   * @returns {object}
+   */
+  _cloneAbility(ability) {
+    const data = ability.toObject();
+    data.flags.ta = { originalId: ability.id };
+    return data;
   }
 }

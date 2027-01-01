@@ -1,7 +1,7 @@
-<form class="{{cssClass}} displayarea" autocomplete="off">
+<div class="displayarea">
   <div class="articulat-bold" style="display: grid; grid-template-columns: auto 60px; gap: 0 10px; font-size: 14pt">
     <div>
-      <input id="playwallName" type="text" value="{{document.name}}" placeholder="Playwall name"/>
+      <input id="playwallName" name="name" type="text" value="{{document.name}}" placeholder="Playwall name"/>
     </div>
     <div class="color-background-{{aspect}}" style="width: 60px; color: white" title="{{localize "TA.Journal.PlaywallCode"}}">
       <input id="playwallReference" class="incontext" type="text" value="{{code}}" placeholder="???"
@@ -13,14 +13,9 @@
 
   <div style="height: 433px; margin-top: 5px">
     <div class="articulat" style="height: 100%; width: 100%">
-      {{editor
-      content
-      target="system.content"
-      button=true
-      engine="prosemirror"
-      owner=owner
-      editable=editable
-      }}
+      <prose-mirror name="system.content" value="{{system.content}}" data-document-uuid="{{document.uuid}}" toggled>
+        {{{content}}}
+      </prose-mirror>
     </div>
   </div>
 
@@ -32,7 +27,7 @@
           <div style="margin-top: 6px">
             <div style="vertical-align: middle">
               <label for="system.aspect"><b>{{localize "TA.Journal.Context"}}</b></label>
-              <select class="playwallContext" name="system.aspect">
+              <select name="system.aspect">
                 {{selectOptions lists.aspects selected=aspect localize=true}}
               </select>
             </div>
@@ -45,7 +40,7 @@
                     {{#each abilities}}
                       <div class="articulat-bold" style="mergin-top: 1px; vertical-align: middle">{{this.name}}</div>
                       <div style="display: inline-block; vertical-algn: middle;">
-                        <select class="abilityAction" data-id="{{@key}}">
+                        <select class="abilityAction" data-id="{{this.id}}">
                           <option value="add" {{#if (eq this.mergeAction "add")}}selected{{/if}}>{{localize "TA.Journal.AbilityActionAdd"}}</option>
                           <option value="replace" {{#if (eq this.mergeAction "replace")}}selected{{/if}}>{{localize "TA.Journal.AbilityActionReplace"}}</option>
                           <option value="merge" {{#if (eq this.mergeAction "merge")}}selected{{/if}}>{{localize "TA.Journal.AbilityActionMerge"}}</option>
@@ -53,7 +48,7 @@
                       </div>
                       <div>
                         {{#if this.showTargets}}
-                        <select class="abilityTarget" data-id="{{@key}}">
+                        <select class="abilityTarget" data-id="{{this.id}}">
                           {{selectOptions this.targetList selected=this.targetAbilityId valueAttr="id" labelAttr="name"}}
                         </select>
                         {{/if}}
@@ -79,7 +74,7 @@
               <fieldset>
                 <legend>GM {{localize "TA.Notes"}}</legend>
                 <div style="height: 50px; padding: 2px">
-                  <textarea id="gmnotes">{{data.gmnotes}}</textarea>
+                  <textarea name="flags.ta.gmnotes">{{data.gmnotes}}</textarea>
                 </div>
               </fieldset>
             </div>
@@ -102,7 +97,7 @@
                 <legend>
                   {{localize "TA.Journal.Track"}}
                   {{#unless hasTrack}}
-                  <i class="addTrack fa-solid fa-square-plus" style="margin-left: 8px; vertical-align: middle; cursor: pointer"></i>
+                  <i data-action="addTrack" class="fa-solid fa-square-plus" style="margin-left: 8px; vertical-align: middle; cursor: pointer"></i>
                   {{/unless}}
                 </legend>
                 <div style="height: 50px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 5px">
@@ -143,4 +138,4 @@
       </div>
     </fieldset>
   </div>
-</form>
+</div>

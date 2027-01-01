@@ -1,0 +1,1028 @@
+/* ----------------------------------------- */
+/*  Fonts                                    */
+/* ----------------------------------------- */
+@font-face {
+  font-family: 'Articulat CF Bold';
+  src: url("../fonts/Articulat_CF_Bold.woff2") format("woff2"), url("../fonts/Articulat_CF_Bold.woff") format("woff");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Articulat CF Normal';
+  src: url("../fonts/Articulat_CF_Normal.woff2") format("woff2"), url("../fonts/Articulat_CF_Normal.woff") format("woff");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Articulat CF Regular';
+  src: url("../fonts/Articulat_CF_Regular.woff2") format("woff2"), url("../fonts/Articulat_CF_Regular.woff") format("woff");
+  font-weight: normal;
+  font-style: normal;
+}
+/* ----------------------------------------- */
+/*  Colors                                   */
+/* ----------------------------------------- */
+/* ----------------------------------------- */
+/*  Fonts                                    */
+/* ----------------------------------------- */
+.articulat {
+  font-family: "Articulat CF Regular", serif;
+}
+.articulat-normal {
+  font-family: "Articulat CF Normal", serif;
+}
+.articulat-bold {
+  font-family: "Articulat CF Bold", serif;
+}
+/* ----------------------------------------- */
+/*  Colors                                   */
+/* ----------------------------------------- */
+.color-blue {
+  color: #2752A2;
+}
+.color-yellow {
+  color: #EBAA12;
+}
+.color-red {
+  color: #C8202F;
+}
+.color-green {
+  color: #228B22;
+}
+.color-purple {
+  color: #5f1d60;
+}
+.color-white {
+  color: white;
+}
+.color-grey {
+  color: grey;
+}
+.color-grey-light {
+  color: #C0C0C0;
+}
+.color-text {
+  color: black;
+}
+.color-background-blue,
+.color-background-anomaly {
+  background-color: #2752A2;
+}
+.color-border-blue,
+.color-border-anomaly {
+  border-color: #2752A2;
+}
+.color-background-red,
+.color-background-competency,
+.color-background-requisition,
+.color-background-agency {
+  background-color: #C8202F;
+}
+.color-border-red,
+.color-border-competency {
+  border-color: #C8202F;
+}
+.color-background-yellow,
+.color-background-reality {
+  background-color: #EBAA12;
+}
+.color-background-dark,
+.color-background-undefined {
+  background-color: black;
+}
+.color-background-green {
+  background-color: #228B22;
+}
+.color-background-white {
+  background-color: white;
+}
+div .isagency,
+span .isagency {
+  font-family: "Articulat CF Bold", serif;
+  color: #C8202F;
+}
+/* ----------------------------------------- */
+/*  Generics                                 */
+/* ----------------------------------------- */
+.dialog {
+  background-color: white;
+  color: black;
+}
+.dialog header {
+  background-color: #5f1d60;
+  color: white;
+}
+.dialog header .window-title {
+  margin: 0;
+  padding: 0;
+  color: white;
+}
+.dialog select {
+  background-color: inherit;
+  color: inherit;
+  border: 1px solid grey;
+}
+.dialog button {
+  background-color: #E5E4E2;
+  color: inherit;
+  font-weight: bold;
+}
+.disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+.disabled i {
+  cursor: default;
+}
+.displayarea {
+  border: 1.5px solid #4b4a44;
+  border-radius: 3px;
+  padding: 5px;
+  font-family: "Articulat CF Regular";
+  font-size: 10pt;
+  background-color: white;
+}
+img {
+  border: none;
+}
+p .center,
+div .center {
+  text-align: center;
+  place-content: center;
+  justify-items: center;
+}
+h1,
+.h1 {
+  font-size: 1.4em;
+  font-family: "Articulat CF Bold", serif;
+  border: none;
+  margin: 20px 0 0 0;
+  padding: 0;
+  color: #C8202F;
+}
+h2,
+.h2 {
+  font-size: 1.2em;
+  font-family: "Articulat CF Bold", serif;
+  border: none;
+  margin: 20px 0 0 0;
+  padding: 0;
+  color: #2752A2;
+}
+.playwallLink {
+  cursor: pointer;
+}
+.anomalyAbility ul {
+  margin-top: 0;
+}
+div.faceSelect {
+  background-color: #C8202F;
+  color: white;
+}
+/* ----------------------------------------- */
+/*  Text editor                              */
+/* ----------------------------------------- */
+.editor {
+  height: 100%;
+  font-size: 10pt;
+}
+.editor .editor-content {
+  padding: 0;
+  margin: 0;
+}
+.editor .pm-dropdown.fonts {
+  display: none;
+}
+/* ----------------------------------------- */
+/*  Blink                                    */
+/* ----------------------------------------- */
+.blink {
+  animation: blink 1s linear infinite;
+}
+@keyframes blink {
+  25% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 0;
+  }
+  75% {
+    opacity: 0.5;
+  }
+}
+/* ----------------------------------------- */
+/*  GM Screen                                 */
+/* ----------------------------------------- */
+.GMScreen {
+  background-color: white;
+  background-image: none;
+  border: 2px solid #C8202F;
+}
+.GMScreen .window-header {
+  text-align: center;
+  background-color: #C8202F;
+}
+.GMScreen .window-title {
+  color: white;
+  margin: 0;
+  font-size: 11pt;
+}
+.GMScreen .window-content {
+  padding: 10px;
+}
+/* ----------------------------------------- */
+/*  Player Screen                            */
+/* ----------------------------------------- */
+.PlayerScreen {
+  background-color: white;
+  background-image: none;
+  border: 2px solid #EBAA12;
+}
+.PlayerScreen .window-header {
+  text-align: center;
+  background-color: #EBAA12;
+}
+.PlayerScreen .window-title {
+  margin: 0;
+  color: white;
+  font-size: 11pt;
+}
+.PlayerScreen .window-content {
+  padding: 10px;
+}
+/* ----------------------------------------- */
+/*  Player Screen                            */
+/* ----------------------------------------- */
+.PlayerScreen {
+  background-color: white;
+  background-image: none;
+  border: 2px solid #EBAA12;
+}
+.PlayerScreen .window-header {
+  text-align: center;
+  background-color: #EBAA12;
+}
+.PlayerScreen .window-content {
+  padding: 10px;
+}
+/* ----------------------------------------- */
+/*  AgencyOS                                 */
+/* ----------------------------------------- */
+.agencyOs {
+  background-color: white;
+  background-image: none;
+  border: 2px solid #C8202F;
+}
+.agencyOs .window-header {
+  display: none;
+}
+.agencyOs .window-content {
+  padding: 10px;
+}
+/* ----------------------------------------- */
+/*  Dice                                     */
+/* ----------------------------------------- */
+.d4 {
+  border: none;
+  width: 40px;
+}
+.actionable {
+  cursor: pointer;
+}
+/* ----------------------------------------- */
+/*  Triangle Agency                          */
+/* ----------------------------------------- */
+.backgroundSolid {
+  background: grey;
+}
+.triangleagency {
+  /* ----------------------------------------- */
+  /*  Icons                                    */
+  /* ----------------------------------------- */
+  /* ----------------------------------------- */
+  /*  Element Styles                           */
+  /* ----------------------------------------- */
+  /* ----------------------------------------- */
+  /*  toggle switch                            */
+  /* ----------------------------------------- */
+  /* ----------------------------------------- */
+  /*  fieldset                                  */
+  /* ----------------------------------------- */
+  /* ----------------------------------------- */
+  /*  Track                                    */
+  /* ----------------------------------------- */
+  /* ----------------------------------------- */
+  /*  tabbed                                  */
+  /* ----------------------------------------- */
+}
+.triangleagency header.window-header {
+  background-color: darkblue;
+}
+.triangleagency .window-content {
+  font-size: 12px;
+  color: black;
+  background: rgba(240, 240, 240, 0.3);
+}
+.triangleagency.application {
+  --background: var(--color-cool-5-90);
+  --header-height: 30px;
+  backdrop-filter: blur(4px);
+}
+.triangleagency.application .window-title {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--font-size-14);
+  color: white;
+}
+.triangleagency.application .window-content {
+  padding: 8px;
+  line-height: normal;
+  overflow: hidden auto;
+  backdrop-filter: none;
+}
+.triangleagency.application .flexrow {
+  align-items: initial;
+}
+.triangleagency.application input[type="text"],
+.triangleagency.application input[type="number"] {
+  padding: 1px 3px;
+  text-align: inherit;
+}
+.triangleagency.application input[type="checkbox"] {
+  appearance: revert;
+  width: 20px;
+  margin: 3px 5px;
+}
+.triangleagency.application input[type="checkbox"]::before,
+.triangleagency.application input[type="checkbox"]::after {
+  content: none;
+}
+.triangleagency.application select {
+  width: auto;
+  padding: 0 3px;
+}
+.triangleagency.application textarea {
+  width: 100%;
+  min-height: 50px;
+}
+.triangleagency.application li {
+  margin: unset;
+}
+.triangleagency.application img.disabled {
+  opacity: 1;
+}
+.triangleagency.application .tabs [data-tab] > *:not([data-action]) {
+  pointer-events: none;
+}
+.triangleagency .editicon {
+  color: #708090;
+  cursor: pointer;
+}
+.triangleagency div.para {
+  margin-top: 10px;
+}
+.triangleagency span.highlightBlue {
+  border: 0.5px solid #2752A2;
+  border-radius: 3px;
+  background-color: #2752A2;
+  color: white;
+  padding: 0 2px;
+}
+.triangleagency span.highlightRed {
+  border: 0.5px solid #C8202F;
+  border-radius: 3px;
+  background-color: #C8202F;
+  color: white;
+  padding: 0 2px;
+}
+.triangleagency label {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+.triangleagency select {
+  display: inline-block;
+  vertical-align: middle;
+}
+.triangleagency input[type="text"],
+.triangleagency input[type="number"],
+.triangleagency select {
+  height: calc(100% - 2px);
+  border: inherit;
+  background: rgba(0, 0, 0, 0);
+}
+.triangleagency input.header {
+  color: #C8202F;
+  font-weight: bold;
+}
+.triangleagency li::marker {
+  color: #C8202F;
+  font-size: 1.4em;
+}
+.triangleagency div.tab-workarea {
+  border: 1.5px solid #4b4a44;
+  border-radius: 3px;
+  padding: 5px;
+  font-family: "Articulat CF Regular";
+  font-size: 10pt;
+  background-color: white;
+}
+.triangleagency div.notes {
+  border: 1.5px solid #4b4a44;
+  border-radius: 3px;
+  padding: 2px 5px 5px 5px;
+  font-family: "Articulat CF Regular";
+  font-size: 10pt;
+  background-color: white;
+}
+.triangleagency textarea {
+  font-family: inherit;
+  font-size: inherit;
+  resize: none;
+  border: none;
+  padding: 2px;
+  background: rgba(0, 0, 0, 0);
+}
+.triangleagency .competence-button {
+  font-size: 10pt;
+  background-color: #C8202F;
+  border: 1px solid #C8202F;
+  border-radius: 5px;
+  padding: 5px;
+  text-align: center;
+  color: white;
+  cursor: pointer;
+}
+.triangleagency .add-button {
+  font-size: 10pt;
+  background-color: #228B22;
+  border: 1px solid #228B22;
+  border-radius: 5px;
+  padding: 5px;
+  text-align: center;
+  color: white;
+  cursor: pointer;
+}
+.triangleagency .dropdown {
+  display: inline-block;
+  position: relative;
+}
+.triangleagency .dropdown-button {
+  font-size: 10pt;
+  background-color: #228B22;
+  border: 1px solid #228B22;
+  border-radius: 5px;
+  padding: 5px;
+  text-align: center;
+  color: white;
+  cursor: pointer;
+}
+.triangleagency .dropdown-content {
+  display: none;
+  position: absolute;
+  width: 100%;
+  overflow: auto;
+  background-color: white;
+  box-shadow: 0px 10px 10px 0px rgba(0, 0, 0, 0.4);
+}
+.triangleagency .dropdown:hover .dropdown-content {
+  display: block;
+}
+.triangleagency .dropdown-content div {
+  display: block;
+  color: black;
+  padding: 5px;
+  text-decoration: none;
+}
+.triangleagency .dropdown-content div:hover {
+  color: white;
+  background-color: #228B22;
+}
+.triangleagency .switch {
+  position: relative;
+  display: inline-block;
+  width: 30px;
+  height: 17px;
+}
+.triangleagency .switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.triangleagency .slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  -webkit-transition: 0.4s;
+  transition: 0.4s;
+}
+.triangleagency .slider:before {
+  position: absolute;
+  content: "";
+  height: 13px;
+  width: 13px;
+  left: 2px;
+  bottom: 2px;
+  background-color: white;
+  -webkit-transition: 0.4s;
+  transition: 0.4s;
+}
+.triangleagency input:checked + .slider {
+  background-color: #228B22;
+}
+.triangleagency input:focus + .slider {
+  box-shadow: 0 0 1px #228B22;
+}
+.triangleagency input:checked + .slider:before {
+  -webkit-transform: translateX(13px);
+  -ms-transform: translateX(13px);
+  transform: translateX(13px);
+}
+.triangleagency .slider.round {
+  border-radius: 17px;
+}
+.triangleagency .slider.round:before {
+  border-radius: 50%;
+}
+.triangleagency fieldset.agency {
+  border: 1.5px solid #4b4a44;
+  border-radius: 3px;
+  padding: 2px 5px 5px 5px;
+  font-family: "Articulat CF Regular";
+  font-size: 10pt;
+  background-color: white;
+}
+.triangleagency fieldset.agency legend {
+  background-color: #5f1d60;
+  color: white;
+  border: 1.5px solid #5f1d60;
+  border-radius: 5px;
+  font-family: "Articulat CF Normal";
+  font-size: 11pt;
+  width: 100%;
+  text-align: center;
+  padding: 1px 2px 0 4px;
+  vertical-align: middle;
+}
+.triangleagency fieldset.agency legend.context-anomaly {
+  background-color: #2752A2;
+  border-color: #2752A2;
+}
+.triangleagency fieldset.agency legend.context-reality {
+  background-color: #EBAA12;
+  border-color: #EBAA12;
+}
+.triangleagency fieldset.agency legend.context-green {
+  background-color: #228B22;
+  border-color: #228B22;
+}
+.triangleagency fieldset.agency legend.context-clickable {
+  background-color: #228B22;
+  border-color: #228B22;
+  cursor: pointer;
+}
+.triangleagency fieldset.agency legend.context-competency {
+  background-color: #C8202F;
+  border-color: #C8202F;
+}
+.triangleagency .track-box {
+  float: left;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.triangleagency .track-milestone {
+  border-width: thick;
+}
+.triangleagency .track-line {
+  float: left;
+  margin: 0;
+  padding: 0;
+}
+.triangleagency .track-struck {
+  border-width: 1px;
+  border-color: #C0C0C0;
+  background-color: #C0C0C0;
+}
+.triangleagency .track-checked {
+  background-color: currentColor;
+  font-size: 0.55vw;
+  border-width: 1px;
+}
+.triangleagency .track-action {
+  cursor: pointer;
+}
+.triangleagency .tabbed {
+  width: 100%;
+  min-width: 400px;
+  margin: 0 auto;
+  overflow: hidden;
+  transition: border 250ms ease;
+  background: rgba(240, 240, 240, 0);
+}
+.triangleagency .tabbed ul {
+  margin: 0px;
+  padding: 0px;
+  overflow: hidden;
+  float: left;
+  padding-left: 24px;
+  list-style-type: none;
+}
+.triangleagency .tabbed ul * {
+  margin: 0px;
+  padding: 0px;
+}
+.triangleagency .tabbed ul li {
+  display: block;
+  float: right;
+  padding: 8px 12px 6px;
+  background-color: #e8bb4d;
+  margin-right: 23px;
+  z-index: 2;
+  position: relative;
+  cursor: pointer;
+  color: black;
+  text-transform: uppercase;
+  font: 10 13px/20px "Articulat CF Bold";
+  transition: all 250ms ease;
+}
+.triangleagency .tabbed ul li:before,
+.triangleagency .tabbed ul li:after {
+  display: block;
+  content: " ";
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 22px;
+  background-color: #e8bb4d;
+  transition: all 150ms ease;
+}
+.triangleagency .tabbed ul li:before {
+  right: -12px;
+  transform: skew(30deg, 0deg);
+  box-shadow: rgba(0, 0, 0, 0.1) 3px 2px 5px, inset rgba(255, 255, 255, 0.09) -1px 0;
+}
+.triangleagency .tabbed ul li:after {
+  left: -12px;
+  transform: skew(-30deg, 0deg);
+  box-shadow: rgba(0, 0, 0, 0.1) -3px 2px 5px, inset rgba(255, 255, 255, 0.09) 1px 0;
+}
+.triangleagency .tabbed ul li:hover,
+.triangleagency .tabbed ul li:hover:before,
+.triangleagency .tabbed ul li:hover:after {
+  background-color: #e8bb4d;
+  color: #660000;
+}
+.triangleagency .tabbed ul li.active {
+  z-index: 3;
+}
+.triangleagency .tabbed ul li.active,
+.triangleagency .tabbed ul li.active:before,
+.triangleagency .tabbed ul li.active:after {
+  background-color: #f1d592;
+  font: 50 13px/20px "Articulat CF Bold", serif;
+  color: black;
+}
+.triangleagency .tabbed.round ul li {
+  border-radius: 5px 5px 0 0;
+}
+.triangleagency .tabbed.round ul li:before {
+  border-radius: 0 5px 0 0;
+}
+.triangleagency .tabbed.round ul li:after {
+  border-radius: 5px 0 0 0;
+}
+.triangleagency div.manilla-folder {
+  border: 4px solid #f1d592;
+  border-radius: 4px;
+  padding: 5px;
+  background-color: #f1d592;
+}
+.triangleagency .sidenav ul li.active,
+.triangleagency .sidenav ul li.active:before,
+.triangleagency .sidenav ul li.active:after {
+  background-color: #E5E4E2;
+}
+.playwallTag {
+  text-align: center;
+  padding: 2px 5px;
+  margin-right: 5px;
+  color: white;
+}
+.triangleagency.sheet.actor {
+  min-height: 400px;
+  max-height: 95%;
+  min-width: 780px;
+  margin: 0px;
+  padding: 0px;
+  background: rgba(240, 240, 240, 0);
+}
+.triangleagency.sheet.actor header.window-header {
+  background-color: #C8202F;
+}
+.triangleagency.sheet.actor div.paperclip {
+  z-index: 2;
+  position: absolute;
+  width: 30px;
+  top: 64px;
+  left: 21px;
+}
+.triangleagency.sheet.actor div.characterImage {
+  -ms-transform: rotate(1deg);
+  /* IE 9 */
+  -webkit-transform: rotate(1deg);
+  /* Chrome, Safari, Opera */
+  transform: rotate(1deg);
+  -moz-box-shadow: 3px 3px 1px #e8bb4d;
+  -webkit-box-shadow: 3px 3px 1px #e8bb4d;
+  box-shadow: 3px 3px 1px #e8bb4d;
+  z-index: 1;
+  position: relative;
+}
+.triangleagency.sheet.actor .agent-container {
+  display: grid;
+  grid-template-columns: 160px auto 200px;
+  grid-template-rows: auto auto;
+  gap: 5px 5px;
+  grid-auto-flow: row;
+  grid-template-areas: "agent-image agent-middle agent-right" "agent-bottom agent-bottom agent-right";
+}
+.triangleagency.sheet.actor .agent-image {
+  grid-area: agent-image;
+}
+.triangleagency.sheet.actor .agent-middle {
+  grid-area: agent-middle;
+}
+.triangleagency.sheet.actor .agent-right {
+  grid-area: agent-right;
+}
+.triangleagency.sheet.actor .agent-bottom {
+  grid-area: agent-bottom;
+}
+.triangleagency.sheet.actor label.qa-label {
+  font-family: "Articulat CF Bold";
+  font-size: 1.1em;
+}
+.triangleagency.sheet.actor .qa-check {
+  cursor: pointer;
+}
+.triangleagency.sheet.actor .qa-pip-values {
+  font-family: "Articulat CF Bold";
+  float: right;
+}
+.triangleagency.sheet.actor .qa-pip-values input {
+  width: 20px;
+  text-align: center;
+}
+.triangleagency.sheet.actor .qa-pips {
+  font-size: 20pt;
+  margin: 0;
+  padding: 0;
+  text-align: center;
+  color: #C0C0C0;
+}
+.triangleagency.sheet.actor .qa-pip {
+  margin-left: -15px;
+  cursor: pointer;
+}
+.triangleagency.sheet.actor .qa-pip-active {
+  color: #C8202F;
+}
+.triangleagency.sheet.actor .anomaly-container {
+  display: grid;
+  grid-template-columns: 160px auto;
+  grid-template-rows: 1fr 1fr;
+  gap: 5px 5px;
+  grid-auto-flow: row;
+  grid-template-areas: "anomaly-image anomaly-right" "anomaly-below anomaly-below";
+}
+.triangleagency.sheet.actor div.anomalyStats {
+  padding: 5px;
+  border: thick solid #2752A2;
+  border-radius: 5px;
+  background-color: white;
+}
+.triangleagency.sheet.actor .anomaly-image {
+  grid-area: anomaly-image;
+}
+.triangleagency.sheet.actor .anomaly-right {
+  grid-area: anomaly-right;
+}
+.triangleagency.sheet.actor .anomaly-below {
+  grid-area: anomaly-below;
+}
+.triangleagency.sheet.actor .worklife-box {
+  float: left;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+}
+.triangleagency.sheet.actor .worklife-playwall {
+  border-width: thick;
+}
+.triangleagency.sheet.actor .worklife-line {
+  float: left;
+  margin: 0;
+  padding: 0;
+}
+.triangleagency.sheet.actor .worklife-struck {
+  border-width: 1px;
+  border-color: #C0C0C0;
+  background-color: #C0C0C0;
+}
+.triangleagency.sheet.actor .realitytrigger-box {
+  float: left;
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  padding: 0;
+}
+.triangleagency.sheet.actor .usage-box {
+  border: 1px solid currentColor;
+  border-radius: 2px;
+  width: 17px;
+  height: 17px;
+  margin: 0 0 0 6px;
+  padding: 0;
+}
+.triangleagency.sheet.actor .worklife-rank {
+  float: left;
+  background-color: lightgrey;
+  color: black;
+  text-align: center;
+  padding: 2px;
+  overflow: hidden;
+}
+.triangleagency.sheet.actor .playwall-box {
+  border-width: thick;
+}
+.triangleagency.sheet.actor select.bonusList {
+  margin: 0;
+  padding: 0;
+  color: white;
+}
+.triangleagency.sheet.actor select.bonusList option {
+  background-color: #EBAA12;
+}
+.triangleagency.sheet.actor.bystander {
+  min-width: 480px;
+}
+.triangleagency.sheet.item.missionreport {
+  min-height: 400px;
+  max-height: 95%;
+  min-width: 780px;
+  margin: 0px;
+  padding: 0px;
+  background: white;
+}
+.triangleagency.sheet.item.missionreport header.window-header {
+  background-color: #C8202F;
+  color: white;
+}
+.triangleagency.sheet.item.missionreport .statusLegend {
+  margin-top: 4px;
+  padding: 2px 5px 0px 5px;
+}
+.triangleagency.sheet.item.missionreport .statusBackground {
+  background-color: #C8202F;
+  color: white;
+}
+div.chatMessage {
+  font-family: "Articulat CF Regular";
+  text-align: center;
+  margin-top: 5px;
+  padding: 5px;
+  background-color: white;
+  border: 2px solid #C8202F;
+  border-radius: 4px;
+}
+div.chatMessage span {
+  display: inline-block;
+  text-align: left;
+}
+div.chatMessage ul {
+  margin: 0;
+  list-style-type: square;
+}
+div.chatMessage li {
+  text-align: left;
+}
+div.chatMessage li::marker {
+  color: #C8202F;
+  font-size: 1.5em;
+}
+img.icon {
+  border: none;
+  vertical-align: middle;
+}
+div.chatHeader {
+  font-family: "Articulat CF Regular";
+  font-size: 1.1em;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.triangleagency.playwall section.window-content {
+  margin: 0px;
+  font-family: "Articulat CF Regular", serif;
+  font-size: 10pt;
+  background: white;
+}
+.triangleagency.playwall .editor.prosemirror {
+  margin: 0;
+}
+input.incontext ::placeholder {
+  color: white;
+  opacity: 1;
+  /* Firefox */
+}
+.journal-entry header.window-header {
+  background-color: #C8202F;
+}
+.journal-entry section.window-content {
+  font-family: "Articulat CF Regular", serif;
+  color: black;
+}
+.journal-entry .action-buttons {
+  padding-right: 8px;
+}
+.playwallJournal {
+  --header-height: 30px;
+}
+.playwallJournal .window-title {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--font-size-14);
+  color: white;
+}
+.playwallJournal .window-content {
+  padding: 10px 0 10px 10px;
+  line-height: normal;
+  background: white;
+  backdrop-filter: none;
+}
+.playwallJournal .journal-sidebar {
+  color: black;
+  border-right: 1px solid #C8202F;
+}
+.playwallJournal .journal-sidebar button {
+  --button-text-color: black;
+}
+.playwallJournal .journal-sidebar .action-buttons {
+  padding: 8px;
+}
+.playwallJournal .journal-sidebar .toc li.page {
+  border: none;
+  margin-bottom: 2px;
+  line-height: 25px;
+}
+.playwallJournal .journal-sidebar .toc .headings {
+  margin-left: 0;
+}
+.playwallJournal .journal-entry-content {
+  background: none;
+  border-radius: 0;
+  font-size: 10pt;
+}
+.playwallJournal .journal-entry-content > .journal-header {
+  display: none;
+}
+.playwallJournal .journal-entry-content .journal-entry-pages {
+  margin: 0 0 0 16px;
+  padding-right: 8px;
+}
+.playwallJournal .journal-entry-page li {
+  margin: unset;
+}
+.playwallJournal .edit-container button {
+  min-width: 28px;
+  padding: 0;
+  color: black;
+  background-color: white;
+}
+#playwallReference::placeholder {
+  color: grey;
+  font-weight: normal;
+  opacity: 1;
+  /* Firefox */
+}
+#playwallReference::-ms-input-placeholder {
+  /* Edge 12 -18 */
+  font-weight: normal;
+  color: grey;
+}

@@ -145,9 +145,9 @@ export default class agencyOs extends foundry.applications.api.HandlebarsApplica
     await game.settings.set("triangleagency", "chaos", value);
     game.system.socketHandler.emit("syncGlobals", this);
 
-    Object.values(ui.windows).filter(w => w instanceof foundry.appv1.sheets.ActorSheet && w.constructor.name == "taActorAnomalySheet").forEach(w => {
-      w.render();
-    });
+    for (const app of foundry.applications.instances.values()) {
+      if (app instanceof game.ta.applications.taActorAnomalySheet) { app.render(); }
+    }
 
     this.syncData();
   }

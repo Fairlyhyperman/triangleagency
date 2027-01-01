@@ -1,7 +1,7 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div>
   <nav class="flexrow tabbed round" data-group="primary" id="reqisition-tabs">
     <ul>
-      <li data-tab="main">{{localize "TYPES.Item.Requisition"}}</li>
+      <li class="active" data-tab="main">{{localize "TYPES.Item.Requisition"}}</li>
     </ul>
   </nav>
 
@@ -51,15 +51,11 @@
         </div>
 
         <div style="height: 425px; width: 100%">
-          {{editor
-          system.description
-          target="system.description"
-          engine="prosemirror"
-          button=true
-          editable=editable
-          }}
+          <prose-mirror name="system.description" value="{{system.description}}" data-document-uuid="{{item.uuid}}" toggled>
+            {{{enrichedDescription}}}
+          </prose-mirror>
         </div>
       </div>
     </div>
   </div>
-</form>
+</div>

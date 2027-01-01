@@ -188,21 +188,12 @@ div.faceSelect {
 
 
 /* ----------------------------------------- */
-/*  TinyMCE                                  */
+/*  Text editor                              */
 /* ----------------------------------------- */
 
 .editor {
   height: 100%;
   font-size: 10pt;
-  .tox-toolbar-overlord,
-  .tox-toolbar__primary {
-    background: none;
-  }
-
-  .editor-container {
-    padding: 0;
-    margin: 2px;
-  }
 
   .editor-content {
     padding: 0;
@@ -212,16 +203,6 @@ div.faceSelect {
   .pm-dropdown.fonts {
     display: none;
   }
-}
-
-
-/* ----------------------------------------- */
-/*  Foundry override                         */
-/* ----------------------------------------- */
-
-a.document-id-link {
-  padding-left: 5px;
-  //display: none;
 }
 
 
@@ -361,6 +342,70 @@ a.document-id-link {
     font-size: 12px;
     color: @color-text;
     background: @sheet-background-hazy;
+  }
+
+  &.application {
+    --background: var(--color-cool-5-90);
+    --header-height: 30px;
+    backdrop-filter: blur(4px);
+
+    .window-title {
+      margin: 0;
+      font-family: inherit;
+      font-size: var(--font-size-14);
+      color: @color-ta-white;
+    }
+
+    .window-content {
+      padding: 8px;
+      line-height: normal;
+      overflow: hidden auto;
+      backdrop-filter: none;
+    }
+
+    .flexrow {
+      align-items: initial;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      padding: 1px 3px;
+      text-align: inherit;
+    }
+
+    input[type="checkbox"] {
+      appearance: revert;
+      width: 20px;
+      margin: 3px 5px;
+
+      &::before,
+      &::after {
+        content: none;
+      }
+    }
+
+    select {
+      width: auto;
+      padding: 0 3px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 50px;
+    }
+
+    li {
+      margin: unset;
+    }
+
+    img.disabled {
+      opacity: 1;
+    }
+
+    // the tab has to be the target of the click
+    .tabs [data-tab] > *:not([data-action]) {
+      pointer-events: none;
+    }
   }
   
   /* ----------------------------------------- */

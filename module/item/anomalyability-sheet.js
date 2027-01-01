@@ -1,52 +1,28 @@
-export class taAnomalyAbilitySheet extends foundry.appv1.sheets.ItemSheet {
-  static _warnedAppV1 = true;
+import { taItemSheet } from "./item-sheet.js";
 
-  /** @override */
-  static get defaultOptions() {
-    return foundry.utils.mergeObject(super.defaultOptions, {
-      classes: ['triangleagency', 'sheet', 'item'],
-      width: 800,
-      //height: 600,
-      resizable: false,
-      tabs: [{ navSelector: '.tabbed', contentSelector: '.tab-content', initial: 'main' }],
-      defaultImage: CONFIG.TA.assetPath + "/icons/anomalyability-icon.png",
-    });
-  }
+export class taAnomalyAbilitySheet extends taItemSheet {
+  static DEFAULT_OPTIONS = {
+    actions: {
+      addOutcome: taAnomalyAbilitySheet._onEditOutcome,
+      editOutcome: taAnomalyAbilitySheet._onEditOutcome,
+      deleteOutcome: taAnomalyAbilitySheet._onDeleteOutcome,
+      addAnswer: taAnomalyAbilitySheet._onAddAnswer
+    }
+  };
 
-  /** @override */
-  get template() {
-    return 'systems/triangleagency/templates/item-anomalyability-sheet.hbs';
-  }
+  static DEFAULT_ICON = "/icons/anomalyability-icon.png";
 
+  static PARTS = {
+    form: {
+      template: "systems/triangleagency/templates/item-anomalyability-sheet.hbs",
+      scrollable: [".outcomes-list"]
+    }
+  };
 
   /** @inheritDoc */
-  async _renderOuter() {
-    const html = await super._renderOuter();
-    game.ta.helpers.taHelper.adjustHeaderButtons(html, false);
-    if (!game.ta.settings.transparentWindow) {
-      html.find(".window-content").css("background", game.ta.settings.solidWindowColor)
-    }
-    return html;
-  }
+  async _prepareContext(options) {
+    const context = await super._prepareContext(options);
 
-
-  /** @override */
-  async getData(options) {
-    const context = super.getData(options);
-    foundry.utils.mergeObject(context, {
-      system: this.item.system,
-      //config: CONFIG.TA,
-      isGM: game.user.isGM,
-      extra: this.item.extra || {},
-    });
-
-    // housekeeping
-    const update = {};
-    if (this.item.img != this.options.defaultImage) {
-      update["img"] = this.options.defaultImage;
-    }
-    if (update != {}) { this.item.update(update) };
-    
     // prime the quality choices
     context.extra.qualities = {};
     CONFIG.TA.qualities.forEach((quality) => context.extra.qualities[quality] = "TA.Quality." + quality);
@@ -70,29 +46,12 @@ export class taAnomalyAbilitySheet extends foundry.appv1.sheets.ItemSheet {
     return context;
   }
 
-  /** @override */
-  setPosition(options = {}) {
-    const position = super.setPosition(options);
-    const sheetBody = this.element.find('.sheet-body');
-    const bodyHeight = position.height + 100;
-    sheetBody.css('height', bodyHeight);
-    return position;
-  }
-
-  /** @override */
-  activateListeners(html) {
-    super.activateListeners(html);
-
-    // Everything below here is only needed if the sheet is editable
-    if (!this.options.editable) return;
-    html.find(".editOutcome").click(this._listenEditOutcome.bind(this));
-    html.find(".addAnswer").click(this._listenAddAnswer.bind(this));
-  }
-
-
-  async _listenAddAnswer(event) {
-    event.preventDefault();
-    const TEMPLATE = 'systems/triangleagency/templates/item-anomalyability-outcome-sheet.hbs';
+  /**
+   * Add an empty answer to the improvement question
+   * @this {taAnomalyAbilitySheet}
+   */
+  static async _onAddAnswer(event, target) {
+    if (!this.isEditable) { return }
     const answers = this.item.system.improvement.answers;
     const update = {};
     for (let i = 1; i <= 4; i++) {
@@ -117,48 +76,53 @@ export class taAnomalyAbilitySheet extends foundry.appv1.sheets.ItemSheet {
   }
 
 
-  async _listenEditOutcome(event) {
-    event.preventDefault();
+  /**
+   * Delete an outcome, after confirmation
+   * @this {taAnomalyAbilitySheet}
+   */
+  static async _onDeleteOutcome(event, target) {
+    if (!this.isEditable) { return }
+    const triggerOn = target.parentElement.dataset.id;
+
+    const proceed = await foundry.applications.api.DialogV2.confirm({
+      window: { title: game.i18n.localize("TA.Dialog.Confirm.Header") },
+      content: game.i18n.localize("TA.Dialog.DeleteConfirm"),
+      rejectClose: false,
+      modal: true
+    });
+
+    if (proceed) {
+      const updates = {};
+      updates['system.outcomes.' + triggerOn] = new foundry.data.operators.ForcedDeletion();
+      this.item.update(updates);
+    }
+  }
+
+
+  /**
+   * Add a new outcome or edit an existing one
+   * @this {taAnomalyAbilitySheet}
+   */
+  static async _onEditOutcome(event, target) {
+    if (!this.isEditable) { return }
     const TEMPLATE = 'systems/triangleagency/templates/item-anomalyability-outcome-sheet.hbs';
     const item = this.item;
     const data = {};
+    const isEdit = target.dataset.action == 'editOutcome';
 
-    const target = $(event.currentTarget);
-    const action = target.data('action');
-
-    switch(action) {
-      case 'edit':
-      case 'delete':
-        data['triggerOn'] = target.parent().data('id');
-        break;
+    if (isEdit) {
+      data['triggerOn'] = target.parentElement.dataset.id;
     }
-
-    if (action == 'delete') {
-      const proceed = await foundry.applications.api.DialogV2.confirm({
-        window: { title: game.i18n.localize("TA.Dialog.Confirm.Header") },
-        content: game.i18n.localize("TA.Dialog.DeleteConfirm"),
-        rejectClose: false,
-        modal: true
-      });
-  
-      if (proceed) {
-        const updates = {};
-        updates['system.outcomes.' + data['triggerOn']] = new foundry.data.operators.ForcedDeletion();
-        item.update(updates);
-      };
-      return;
-    }
-
 
     data.triggers = {};
     const currentTriggers = Object.keys(item.system.outcomes);
     for (const [key, value] of Object.entries(CONFIG.TA.outcomes)) {
-      if ((!currentTriggers.includes(key)) || (action == 'edit' && key == data['triggerOn'])) {
+      if ((!currentTriggers.includes(key)) || (isEdit && key == data['triggerOn'])) {
         data.triggers[key] = 'TA.Outcome.' + key + '.prefix'
       }
     }
 
-    if (action == 'edit') {
+    if (isEdit) {
       data['outcomeDescription'] = item.system.outcomes[data['triggerOn']];
     }
 
@@ -179,7 +143,7 @@ export class taAnomalyAbilitySheet extends foundry.appv1.sheets.ItemSheet {
 
             if (outcomeDescription != '') {
               const updates = {};
-              if (action == 'edit' && trigger != data['triggerOn']) {
+              if (isEdit && trigger != data['triggerOn']) {
                 updates['system.outcomes.' + data['triggerOn']] = new foundry.data.operators.ForcedDeletion();
               }
               updates['system.outcomes.' + trigger] = outcomeDescription;
@@ -192,7 +156,6 @@ export class taAnomalyAbilitySheet extends foundry.appv1.sheets.ItemSheet {
           label: game.i18n.localize("TA.Cancel")
         }
       ],
-    }).render({ force: true });    
+    }).render({ force: true });
   }
-
 }

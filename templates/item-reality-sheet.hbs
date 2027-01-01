@@ -1,7 +1,7 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div>
   <nav class="flexrow tabbed round" data-group="primary" id="competency-tabs">
     <ul>
-      <li data-tab="main">
+      <li class="active" data-tab="main">
         <span style="margin-right: 3px; color: yellow">&#9650;</span>
         {{localize "TYPES.Item.Reality"}}
       </li>
@@ -16,13 +16,9 @@
           </div>
 
           <div style="height: 225px; width: 100%">
-            {{editor
-            system.description
-            target="system.description"
-            engine="prosemirror"
-            button=true
-            editable=editable
-            }}
+            <prose-mirror name="system.description" value="{{system.description}}" data-document-uuid="{{item.uuid}}" toggled>
+              {{{enrichedDescription}}}
+            </prose-mirror>
           </div>
 
           <div style="display: grid; grid-template-columns: 1fr; width: 100%">
@@ -67,4 +63,4 @@
         </div>
       </div>
   </div>
-</form>
+</div>

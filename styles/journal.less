@@ -7,6 +7,9 @@
     background: @color-ta-white;
   }
 
+  .editor.prosemirror {
+    margin: 0;
+  }
 }
 
 input.incontext {
@@ -32,48 +35,72 @@ input.incontext {
 }
 
 .playwallJournal {
-  margin: 0px;
-  padding: 10px 0 10px 10px;
-  background: @color-ta-white;
+  --header-height: 30px;
 
-  .journal-entry-content.displayarea {
-    background-image: none;
-    margin-left: 10px;
+  .window-title {
+    margin: 0;
+    font-family: inherit;
+    font-size: var(--font-size-14);
+    color: @color-ta-white;
   }
 
-  .pages-list {
+  .window-content {
+    padding: 10px 0 10px 10px;
+    line-height: normal;
+    background: @color-ta-white;
+    backdrop-filter: none;
+  }
+
+  .journal-sidebar {
     color: @color-text;
+    border-right: 1px solid @color-ta-red;
+
+    button {
+      --button-text-color: @color-text;
+    }
+
+    .action-buttons {
+      padding: 8px;
+    }
+
+    .toc {
+      li.page {
+        border: none;
+        margin-bottom: 2px;
+        line-height: 25px;
+      }
+
+      .headings {
+        margin-left: 0;
+      }
+    }
   }
 
-  .directory-item {
-    border: none;
-    margin: 0;
-    padding: 0;
-    
-  }
-  
-  .level1 {
-    border: none;
-    margin: 0;
-    padding: 0;
-  }
-  
-  .level2 {
-    border: none;
-    margin: 0;
-    padding: 0;
-  }
-  
-  .page-heading {
-    border: none;
-    margin: 0;
-    padding: 0;
-  }
-  
-  .page-title {
-    padding-left: 0px;
-  } 
+  .journal-entry-content {
+    background: none;
+    border-radius: 0;
+    font-size: 10pt;
 
+    > .journal-header {
+      display: none;
+    }
+
+    .journal-entry-pages {
+      margin: 0 0 0 16px;
+      padding-right: 8px;
+    }
+  }
+
+  .journal-entry-page li {
+    margin: unset;
+  }
+
+  .edit-container button {
+    min-width: 28px;
+    padding: 0;
+    color: @color-text;
+    background-color: @color-ta-white;
+  }
 }
 
 #playwallReference::placeholder {

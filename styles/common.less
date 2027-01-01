@@ -366,6 +366,7 @@ a.document-id-link {
   &.application {
     --background: var(--color-cool-5-90);
     --header-height: 30px;
+    backdrop-filter: blur(4px);
 
     .window-title {
       margin: 0;
@@ -378,6 +379,7 @@ a.document-id-link {
       padding: 8px;
       line-height: normal;
       overflow: hidden auto;
+      backdrop-filter: none;
     }
 
     .flexrow {
@@ -413,6 +415,10 @@ a.document-id-link {
 
     li {
       margin: unset;
+    }
+
+    img.disabled {
+      opacity: 1;
     }
   }
   

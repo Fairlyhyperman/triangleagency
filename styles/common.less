@@ -420,6 +420,11 @@ a.document-id-link {
     img.disabled {
       opacity: 1;
     }
+
+    // the tab has to be the target of the click
+    .tabs [data-tab] > * {
+      pointer-events: none;
+    }
   }
   
   /* ----------------------------------------- */

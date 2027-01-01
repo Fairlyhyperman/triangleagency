@@ -25,6 +25,12 @@ export class taItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
    */
   static DEFAULT_ICON = null;
 
+  /**
+   * Whether the window background follows the transparentWindow setting
+   * @type {boolean}
+   */
+  static SOLID_BACKGROUND = true;
+
   /** @override */
   get title() {
     return this.item.name;
@@ -49,7 +55,7 @@ export class taItemSheet extends HandlebarsApplicationMixin(ItemSheetV2) {
   async _onFirstRender(context, options) {
     await super._onFirstRender(context, options);
 
-    if (!game.ta.settings.transparentWindow) {
+    if (this.constructor.SOLID_BACKGROUND && !game.ta.settings.transparentWindow) {
       this.element.querySelector(".window-content").style.background = game.ta.settings.solidWindowColor;
     }
 

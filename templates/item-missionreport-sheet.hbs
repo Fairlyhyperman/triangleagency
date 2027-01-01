@@ -1,4 +1,4 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div>
   <div class="articulat" style="height: 800px">
     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 5px; margin-bottom: 10px">
       <div class="articulat-bold" style="margin-top: -4px; font-size: 2.5em">
@@ -32,22 +32,22 @@
         <div>
           <fieldset class="agency">
             <legend class="context-anomaly">{{localize "TA.Mission.AnomalyStatus"}}</legend>
-            <div id="anomalyStatus" style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 0 10px; padding: 5px 5px 0 0; justify-items: center">
-              <div style="padding: 5px; text-align: center; cursor: pointer" data-status="neutralized">
-                <img src="systems/triangleagency/assets/icons/ripplegun.png" style="border: none; height: 60px" data-status="neutralized">
-                <div class="articulat-bold statusLegend {{#if (eq system.status "neutralized")}}statusBackground{{/if}}" data-status="neutralized">{{localize "TA.Mission.Neutralized"}}</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 0 10px; padding: 5px 5px 0 0; justify-items: center">
+              <div style="padding: 5px; text-align: center; cursor: pointer" data-action="setAnomalyStatus" data-status="neutralized">
+                <img src="systems/triangleagency/assets/icons/ripplegun.png" style="border: none; height: 60px">
+                <div class="articulat-bold statusLegend {{#if (eq system.status "neutralized")}}statusBackground{{/if}}">{{localize "TA.Mission.Neutralized"}}</div>
               </div>
-              <div style="text-align: center; cursor: pointer" data-status="captured">
-                <img src="systems/triangleagency/assets/icons/briefcase.png" style="border: none; height: 60px" data-status="captured">
-                <div class="articulat-bold statusLegend {{#if (eq system.status "captured")}}statusBackground{{/if}}" data-status="captured">{{localize "TA.Mission.Captured"}}</div>
+              <div style="text-align: center; cursor: pointer" data-action="setAnomalyStatus" data-status="captured">
+                <img src="systems/triangleagency/assets/icons/briefcase.png" style="border: none; height: 60px">
+                <div class="articulat-bold statusLegend {{#if (eq system.status "captured")}}statusBackground{{/if}}">{{localize "TA.Mission.Captured"}}</div>
               </div>
-              <div style="text-align: center; cursor: pointer" data-status="escaped">
-                <img src="systems/triangleagency/assets/icons/escaped.png" style="border: none; height: 60px" data-status="escaped">
-                <div class="articulat-bold statusLegend {{#if (eq system.status "escaped")}}statusBackground{{/if}}" data-status="escaped">{{localize "TA.Mission.Escaped"}}</div>
+              <div style="text-align: center; cursor: pointer" data-action="setAnomalyStatus" data-status="escaped">
+                <img src="systems/triangleagency/assets/icons/escaped.png" style="border: none; height: 60px">
+                <div class="articulat-bold statusLegend {{#if (eq system.status "escaped")}}statusBackground{{/if}}">{{localize "TA.Mission.Escaped"}}</div>
               </div>
-              <div style="text-align: center; cursor: pointer" data-status="other">
-                <img src="systems/triangleagency/assets/icons/interrobang.png" style="border: none; height: 60px" data-status="other">
-                <div class="articulat-bold statusLegend {{#if (eq system.status "other")}}statusBackground{{/if}}" data-status="other">{{localize "TA.Mission.OtherOutcome"}}</div>
+              <div style="text-align: center; cursor: pointer" data-action="setAnomalyStatus" data-status="other">
+                <img src="systems/triangleagency/assets/icons/interrobang.png" style="border: none; height: 60px">
+                <div class="articulat-bold statusLegend {{#if (eq system.status "other")}}statusBackground{{/if}}">{{localize "TA.Mission.OtherOutcome"}}</div>
               </div>
             </div>
             <textarea name="system.otherstatus" placeholder="{{localize "TA.Notes"}}"
@@ -145,7 +145,7 @@
             <legend>
               {{localize "TA.Mission.IncidentTeam"}}
               {{#if isGM}}
-              <i id="importTeam" class="fa-solid fa-file-import"
+              <i data-action="importTeam" class="fa-solid fa-file-import"
                 title="{{localize "TA.Mission.ImportTeam"}}"
                 style="margin-left: 4px; cursor: pointer; vertical-align: middle"
               ></i>
@@ -169,29 +169,29 @@
           <legend class="context-competency">
             {{localize "TA.Agent.MissionObjectives"}}
             {{#if isGM}}
-              <i id="addObjective" class="fa-solid fa-square-plus"
+              <i data-action="addObjective" class="fa-solid fa-square-plus"
                 title="{{localize "TA.Mission.AddObjective"}}"
                 style="margin-left: 4px; cursor: pointer; vertical-align: middle"
               ></i>
             {{/if}}
           </legend>
-          <div style="height: 275px; overflow-y: auto">
+          <div class="objectives-list" style="height: 275px; overflow-y: auto">
             {{#if isGM}}
               <div style="display: grid; grid-template-columns: auto 18px 2fr; gap: 10px 2px; margin-top: 5px">
               {{#each extra.objectives}}
                 <div>
-                  <i class="deleteObjective fa-solid fa-trash fa-sm color-grey-light" data-id="{{this.id}}" style="cursor: pointer"></i>
+                  <i data-action="deleteObjective" class="fa-solid fa-trash fa-sm color-grey-light" data-id="{{this.id}}" style="cursor: pointer"></i>
                   <input name="system.objectives.{{this.id}}.value" type="number" value="{{this.value}}"
                     min="1" max="20" maxLength="2" oninput="this.value=this.value.slice(0,this.maxLength)"
                     style="width: 25px; margin-left: 2px; height: 16px; text-align: center"
                   />
                 </div>
-                <div class="objectiveType" data-id="{{this.id}}">
+                <div data-action="toggleObjectiveType" data-id="{{this.id}}">
                   <img src="systems/triangleagency/assets/icons/{{this.type}}-icon.png" style="width: 18px; border: none"/>
                 </div>
                 <div>
                   <span class="objectiveDesc" data-id="{{this.id}}" class="textarea" role="textbox"
-                    style="display: block; padding: 2px" contenteditable>{{this.description}}</span>
+                    style="display: block; padding: 2px" {{#if @root.editable}}contenteditable{{/if}}>{{this.description}}</span>
                 </div>
               {{/each}}
               </div>
@@ -211,18 +211,18 @@
           <legend class="context-competency">
             {{localize "TA.looseends"}}
             {{#unless system.resolved}}
-            <i id="addLooseEnd" class="fa-solid fa-square-plus"
+            <i data-action="addLooseEnd" class="fa-solid fa-square-plus"
               title="{{localize "TA.Mission.AddLooseEnd"}}"
               style="margin-left: 4px; cursor: pointer; vertical-align: middle"
             ></i>
             {{/unless}}
           </legend>
-          <div style="height: 270px; margin-top: 5px; overflow-y: auto">
+          <div class="looseends-list" style="height: 270px; margin-top: 5px; overflow-y: auto">
             <div style=" display: grid; grid-template-columns: {{#if isGM}}14px{{/if}} 150px 20px auto; gap: 6px 0">
               {{#each extra.looseends}}
                 {{#if ../isGM}}
                 <div>
-                  <i class="deleteLooseEnd fa-solid fa-trash fa-sm color-grey-light" data-id="{{this.id}}" style="margin-top: 2px; vertical-align: middle; cursor: pointer"></i>
+                  <i data-action="deleteLooseEnd" class="fa-solid fa-trash fa-sm color-grey-light" data-id="{{this.id}}" style="margin-top: 2px; vertical-align: middle; cursor: pointer"></i>
                 </div>
                 {{/if}}
                 <div>
@@ -238,7 +238,7 @@
                 </div>
                 <div>
                   <span class="looseEndDesc" data-id="{{this.id}}" class="textarea" role="textbox"
-                    style="display: block; padding: 2px" contenteditable>{{this.description}}</span>
+                    style="display: block; padding: 2px" {{#if @root.editable}}contenteditable{{/if}}>{{this.description}}</span>
                 </div>
               {{/each}}
             </div>
@@ -248,4 +248,4 @@
     </div>
 
   </div>
-</form>
+</div>

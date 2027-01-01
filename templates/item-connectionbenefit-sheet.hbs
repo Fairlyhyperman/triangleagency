@@ -1,7 +1,7 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div>
   <nav class="flexrow tabbed round" data-group="primary" id="connectionbenfit-tabs">
     <ul>
-      <li data-tab="main">{{localize "TYPES.Item.ConnectionBenefit"}}</li>
+      <li class="active" data-tab="main">{{localize "TYPES.Item.ConnectionBenefit"}}</li>
     </ul>
   </nav>
 
@@ -12,16 +12,12 @@
           <input name="name" type="text" value="{{item.name}}" placeholder="Benefit name"/>
         </div>
 
-        <div style="height: 300px; width: 100%"">
-          {{editor
-          system.description
-          target="system.description"
-          engine="prosemirror"
-          button=true
-          editable=editable
-          }}
+        <div style="height: 300px; width: 100%">
+          <prose-mirror name="system.description" value="{{system.description}}" data-document-uuid="{{item.uuid}}" toggled>
+            {{{enrichedDescription}}}
+          </prose-mirror>
         </div>
       </div>
     </div>
   </div>
-</form>
+</div>

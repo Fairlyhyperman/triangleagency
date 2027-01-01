@@ -118,43 +118,6 @@ taHelper.enhanceText = (text, quality = null, qas = {}, data = {}) => {
 
 
 /************************************************************************
- * Reduces the form buttons to icons. Optionally adds a Lock button 
-************************************************************************/
-taHelper.adjustHeaderButtons = (html, addLock, sheet) => {
-  const header = html[0].querySelector(".window-header");
- 
-  /*
-  header.querySelectorAll(".document-id-link").forEach(btn => {
-    btn.remove();
-  });
-  */
-
-  header.querySelectorAll(".header-button").forEach(btn => {
-    if (btn.classList.contains("configure-sheet")) {
-      btn.remove();
-      return;
-    }
-    const label = btn.querySelector(":scope > i").nextSibling;
-    btn.dataset.tooltip = label.textContent;
-    btn.setAttribute("aria-label", label.textContent);
-    label.remove();
-  });
-
-  if (addLock) {
-    const parser = new DOMParser();
-    let edit = '<a class="control toggle-edit-sheet" data-tooltip="' + 
-      (sheet.actor.system.lock ? game.i18n.localize('TA.Edit') : game.i18n.localize('TA.Lock')) +
-      '"><i id="toggle-edit-status" class="fas fa-lock' + (sheet.actor.system.lock ? '' : '-open') + '"></i></a>';
-    edit = (parser.parseFromString(edit, 'text/html')).body.firstChild;
-    edit.addEventListener("click", sheet._listenSheetEditToggle.bind(sheet));
-    edit.addEventListener("dblclick", event => event.stopPropagation());
-    const firstButton = header.querySelector(".header-button");
-    firstButton?.insertAdjacentElement("beforebegin", edit);
-  }
-};
-
-
-/************************************************************************
  * preps and optionally renders a track
 ************************************************************************/
 taHelper.renderTrack = ({

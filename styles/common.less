@@ -362,6 +362,22 @@ a.document-id-link {
     color: @color-text;
     background: @sheet-background-hazy;
   }
+
+  &.application {
+    --background: var(--color-cool-5-90);
+    --header-height: 30px;
+
+    .window-title {
+      margin: 0;
+      font-family: inherit;
+      font-size: var(--font-size-14);
+      color: @color-ta-white;
+    }
+
+    .window-content {
+      padding: 8px;
+    }
+  }
   
   /* ----------------------------------------- */
   /*  Icons                                    */

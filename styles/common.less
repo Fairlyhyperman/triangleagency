@@ -422,7 +422,7 @@ a.document-id-link {
     }
 
     // the tab has to be the target of the click
-    .tabs [data-tab] > * {
+    .tabs [data-tab] > *:not([data-action]) {
       pointer-events: none;
     }
   }

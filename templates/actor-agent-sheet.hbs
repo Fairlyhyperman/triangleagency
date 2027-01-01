@@ -1,32 +1,32 @@
-<form class="{{cssClass}}" autocomplete="off">
+<div style="height: 100%">
   <nav class="flexrow tabbed round" data-group="primary" id="agent-tabs">
-    <ul>
+    <ul class="tabs">
       {{#if isGM}}
-        <li data-tab="agency">GM</li>
+        <li class="{{#if (eq tabs.primary "agency")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="agency">GM</li>
       {{/if}}
-      <li data-tab="notes">{{localize "TA.Notes"}}</li>
+      <li class="{{#if (eq tabs.primary "notes")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="notes">{{localize "TA.Notes"}}</li>
       {{#if system.competency.type}}
-      <li data-tab="competency"><span class="color-red" style="margin-right: 3px">&#9650;</span>
+      <li class="{{#if (eq tabs.primary "competency")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="competency"><span class="color-red" style="margin-right: 3px">&#9650;</span>
         {{extra.competency.name}}
       </li>
       {{/if}}
       {{#if system.reality.type}}
-      <li data-tab="reality"><span style="margin-right: 3px; color: yellow">&#9650;</span>
+      <li class="{{#if (eq tabs.primary "reality")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="reality"><span style="margin-right: 3px; color: yellow">&#9650;</span>
         {{extra.reality.name}}
       </li>
       {{/if}}
       {{#if system.anomaly.type}}
-      <li data-tab="anomaly"><span class="color-blue" style="margin-right: 3px">&#9650;</span>
+      <li class="{{#if (eq tabs.primary "anomaly")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="anomaly"><span class="color-blue" style="margin-right: 3px">&#9650;</span>
         {{extra.anomaly.name}}
       </li>
       {{/if}}
-      <li data-tab="profile">{{localize "TYPES.Actor.Agent"}}</li>
+      <li class="{{#if (eq tabs.primary "profile")}}active{{/if}}" data-action="tab" data-group="primary" data-tab="profile">{{localize "TYPES.Actor.Agent"}}</li>
     </ul>
   </nav>
 
   <div class="tab-content flexrow"
     style="height: 95%; border: 4px solid #f1d592; border-radius: 4px; padding: 5px; background-color: #f1d592">
-      <div class="tab active" data-group="primary" data-tab="profile" style='font-family: "Articulat CF Normal"; font-size: 11pt;'>
+      <div class="tab {{#if (eq tabs.primary "profile")}}active{{/if}}" data-group="primary" data-tab="profile" style='font-family: "Articulat CF Normal"; font-size: 11pt;'>
         <div class="agent-container">
 
           <div class="agent-image">
@@ -36,7 +36,7 @@
             <div style="padding: 2px">
               <div class="characterImage color-background-white"
                 style="display: flex; padding: 5px; border: 1px solid darkslategrey; width: 150px; height: 198px; justify-content: center; align-items: center;">
-                <img src="{{actor.img}}" data-edit="img" title="{{localize "TA.PictureOf"}} {{actor.name}}"
+                <img src="{{actor.img}}" data-action="editImage" data-edit="img" title="{{localize "TA.PictureOf"}} {{actor.name}}"
                   style="cursor: pointer; width: auto; height: auto; max-width: 138px; max-height: 185px;"/>
               </div>
             </div>
@@ -44,7 +44,7 @@
               <span class="articulat-bold">{{system.agency.title}}</span>
             </div>
             {{#if extra.showPlaywallButton}}
-            <div id="showPlaywall" class="competence-button" style="margin: 6px 5px 0 5px">
+            <div data-action="showPlaywall" class="competence-button" style="margin: 6px 5px 0 5px">
               &#9650;&nbsp;&nbsp;{{localize "TA.Agent.ShowPlaywall"}}
             </div>
             {{/if}}
@@ -82,7 +82,6 @@
                         <div style="justify-self: right">
                           <input class="recordPerformance" name="system.agency.commendations" type="number" value="{{system.agency.commendations}}"
                             data-context="commendations"
-                            data-old="{{system.agency.commendations}}"
                             min="-100" max="50" maxLength="4"
                             oninput="this.value=this.value.slice(0,this.maxLength)"
                             onmouseenter="this.focus()"
@@ -95,7 +94,6 @@
                         <div style="justify-self: right">
                           <input class="recordPerformance" name="system.agency.demerits" type="number" value="{{system.agency.demerits}}"
                             data-context="demerits"
-                            data-old="{{system.agency.demerits}}"
                             min="0" max="50" maxLength="2"
                             oninput="this.value=this.value.slice(0,this.maxLength)"
                             onmouseenter="this.focus()"
@@ -125,10 +123,10 @@
 
                   <div style="display: grid; grid-template-columns: 1fr 1fr; grid-gap: 10px">
                     <div>
-                      <div id="lifeInsurance" class="competence-button">
+                      <div data-action="lifeInsurance" class="competence-button">
                         {{localize "TA.Agent.LifeInsurancePolicy"}}
                       </div>
-                      <div id="conflictResolution" class="competence-button" style="margin-top: 10px">
+                      <div data-action="conflictResolution" class="competence-button" style="margin-top: 10px">
                         {{localize "TA.Agent.ConflictResolution"}}
                       </div>
                     </div>
@@ -136,17 +134,15 @@
                       {{#if system.ataDice}}
                       <fieldset class="agency" style="height: 66px">
                         <legend class="context-competency">{{localize "TA.DiceOptions"}}</legend>
-                        <div class="specialDice center" style="display: grid; grid-template-columns: repeat({{system.ataDice}}, 1fr); padding: 0"
-                          data-d8="false" data-d20="false"
-                          >
+                        <div class="center" style="display: grid; grid-template-columns: repeat({{system.ataDice}}, 1fr); padding: 0">
                           {{#if system.dice.d8}}
                             <div>
-                              <img src="systems/triangleagency/assets/icons/sponsor.png" data-type="d8" style="height: 36px" title="{{localize "TA.Dialog.Sponsorship"}}"/>
+                              <img src="systems/triangleagency/assets/icons/sponsor.png" style="height: 36px" title="{{localize "TA.Dialog.Sponsorship"}}"/>
                             </div>
                           {{/if}}
                           {{#if system.dice.d20}}
                             <div>
-                              <img src="systems/triangleagency/assets/icons/skillcheck3.png" data-type="d20" style="cursor: pointer; height: 36px" title="{{localize "TA.Dialog.SkillCheck"}}"/>
+                              <img src="systems/triangleagency/assets/icons/skillcheck3.png" data-action="rollSkillCheck" style="cursor: pointer; height: 36px" title="{{localize "TA.Dialog.SkillCheck"}}"/>
                             </div>
                           {{/if}}
                         </div>
@@ -186,7 +182,7 @@
               <legend>
                 {{localize "TA.Agent.QualityAssurances"}}
                 {{#if isGM}}
-                <span id="resetQAs" style="margin-left: 10px; cursor: pointer" title="{{localize "TA.Agent.ResetQAs"}}">
+                <span data-action="resetQAs" style="margin-left: 10px; cursor: pointer" title="{{localize "TA.Agent.ResetQAs"}}">
                   <i class="fa-solid fa-rotate-left"></i>
                 </span>
                 {{/if}}
@@ -216,7 +212,7 @@
                     </span>
                   </div>
 
-                  <div class="qa-pips" data-qa="{{this.qa}}">
+                  <div class="qa-pips" data-action="setQAPip" data-qa="{{this.qa}}">
                     <span class="qa-pip{{#if (gte this.data.value 1)}} qa-pip-active{{/if}}" title="1" data-value="1" style="margin-left: 0">&#9650;</span>
                     <span class="qa-pip{{#if (gte this.data.value 2)}} qa-pip-active{{/if}}" title="2" data-value="2">&#9660;</span>
                     <span class="qa-pip{{#if (gte this.data.value 3)}} qa-pip-active{{/if}}" title="3" data-value="3">&#9650;</span>
@@ -314,7 +310,7 @@
       **************************************************************************************************************
       //-->
 
-      <div class="tab" data-group="primary" data-tab="anomaly" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
+      <div class="tab {{#if (eq tabs.primary "anomaly")}}active{{/if}}" data-group="primary" data-tab="anomaly" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
         <div style='display: grid; grid-template-rows: auto auto'>
           <div>
             <fieldset class="agency" style="height: 429px">
@@ -326,30 +322,28 @@
                     {{#if system.anomalyDice}}
                       <fieldset style="margin: 0 10px 2px 0">
                         <legend class="context-anomaly">{{localize "TA.DiceOptions"}}</legend>
-                        <div class="anomalyDice specialDice center" style="display: grid; grid-template-columns: repeat({{system.anomalyDice}}, 1fr); padding: 2px 0 0 0"
-                          data-d6="false" data-d10="false"
-                          >
+                        <div class="center" style="display: grid; grid-template-columns: repeat({{system.anomalyDice}}, 1fr); padding: 2px 0 0 0">
                           {{#if system.dice.d6}}
                             <div>
-                              <img id="hasD6" src="systems/triangleagency/assets/icons/d6-on.png" data-type="d6" style="cursor: pointer; height: 25px" title="d6"/>
+                              <img class="{{#if extra.anomalyDice.d6}}blink{{/if}}" src="systems/triangleagency/assets/icons/d6-on.png" data-action="toggleDie" data-type="d6" style="cursor: pointer; height: 25px" title="d6"/>
                             </div>
                           {{/if}}
                           {{#if system.dice.d10}}
                             <div>
-                              <img id="hasD10" src="systems/triangleagency/assets/icons/d10-on.png" data-type="d10" style="cursor: pointer; height: 25px" title="d10"/>
+                              <img class="{{#if extra.anomalyDice.d10}}blink{{/if}}" src="systems/triangleagency/assets/icons/d10-on.png" data-action="toggleDie" data-type="d10" style="cursor: pointer; height: 25px" title="d10"/>
                             </div>
                           {{/if}}
                         </div>
                       </fieldset>
                     {{/if}}
 
-                    <div style="height: {{#if system.anomalyDice}}322px{{else}}400px{{/if}}; overflow: auto">
+                    <div class="anomaly-list" style="height: {{#if system.anomalyDice}}322px{{else}}400px{{/if}}; overflow: auto">
                       <nav class="anomaly-nav sidenav flexrow" data-group="anomaly" id="ability-tabs">
-                        <ul style="list-style-type: none; padding: 0; margin: 0;">
+                        <ul class="tabs" style="list-style-type: none; padding: 0; margin: 0;">
                           {{#each extra.anomaly.abilities}}
-                            <li data-tab="{{this.id}}" style="padding: 5px 0 5px 0; cursor: pointer;">
+                            <li class="{{#if this.selected}}active{{/if}}" data-action="tab" data-group="anomaly" data-tab="{{this.id}}" style="padding: 5px 0 5px 0; cursor: pointer;">
                               {{#if ../isGM}}
-                                <i class="fa-solid fa-trash fa-xs color-grey-light delete-ability" style="cursor: pointer; vertical-align: middle; margin-right: 3px"
+                                <i class="fa-solid fa-trash fa-xs color-grey-light" data-action="deleteAbility" style="cursor: pointer; vertical-align: middle; margin-right: 3px"
                                   title="{{localize "TA.Action.Delete"}}" data-id="{{this.id}}">
                                 </i>
                               {{/if}}
@@ -363,7 +357,7 @@
 
                   <div class="anomaly-content flexrow" style="height: 390px; padding-left: 10px; overflow-y: auto">
                     {{#each extra.anomaly.abilities}}
-                      <div class="tab" data-group="anomaly" data-tab="{{this.id}}">
+                      <div class="tab{{#if this.selected}} active{{/if}}" data-group="anomaly" data-tab="{{this.id}}">
                         <div style="display: grid; grid-template-columns: auto 70px; grid-gap: 5px; font-size: 1.1em">
                           <div class="articulat-bold">
                             {{this.name}}
@@ -382,7 +376,7 @@
                             {{/if}}
 
                             {{#if this.canImprove}}
-                              <span class="color-purple togglePeerReview" data-id="{{this.id}}" style="float: right; margin: 1px 5px 0 0; vertical-align: middle; cursor: pointer">
+                              <span class="color-purple" data-action="togglePeerReview" data-id="{{this.id}}" style="float: right; margin: 1px 5px 0 0; vertical-align: middle; cursor: pointer">
                                 {{#if this.improvement.visible}}
                                   <i class="fa-solid fa-eye-slash" title="{{localize "TA.Agent.PeerReviewHidden"}}"></i>
                                 {{else}}
@@ -450,7 +444,7 @@
       **************************************************************************************************************
       //-->
 
-      <div class="tab" data-group="primary" data-tab="reality" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
+      <div class="tab {{#if (eq tabs.primary "reality")}}active{{/if}}" data-group="primary" data-tab="reality" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
         <div style='display: grid; grid-template-rows: auto auto'>
           <div>
             <fieldset class="agency" style="height: 319px">
@@ -468,31 +462,31 @@
 
                     {{#if extra.playerExtra}}
                       {{#unless extra.RelationshipOptions}}
-                        <div class="add-relationship add-button" data-type="relationship" style="margin: 6px 10px 6px 0">
+                        <div class="add-button" data-action="addRelationship" data-type="relationship" style="margin: 6px 10px 6px 0">
                           {{localize "TA.Agent.AddRelationship"}}
                         </div>
                       {{else}}
                         <div class="dropdown" style="margin: 6px 10px 6px 0">
                           <div class="dropdown-button" style="width: 189px">{{localize "TA.Agent.AddRelationshipType"}}</div>
-                          <div class="add-relationship dropdown-content" style="width: 189px; margin-right: 10px">
-                            <div data-type="relationship">{{localize "TA.Agent.Relationship"}}</div>
+                          <div class="dropdown-content" style="width: 189px; margin-right: 10px">
+                            <div data-action="addRelationship" data-type="relationship">{{localize "TA.Agent.Relationship"}}</div>
                             {{#if extra.canTether}}
-                              <div data-type="tether">{{localize "TA.Agent.Tether"}}</div>
+                              <div data-action="addRelationship" data-type="tether">{{localize "TA.Agent.Tether"}}</div>
                             {{/if}}
                             {{#if extra.canSeek}}
-                              <div data-type="fugitive">{{localize "TA.Agent.FugitiveAnomaly"}}</div>
+                              <div data-action="addRelationship" data-type="fugitive">{{localize "TA.Agent.FugitiveAnomaly"}}</div>
                             {{/if}}
                           </div>                        
                         </div>
                       {{/unless}}
                     {{/if}}
-                    <div style="height: {{#if isGM}}205px{{else}}240px{{/if}}; margin-right: 10px; overflow: auto">
+                    <div class="relationships-list" style="height: {{#if isGM}}205px{{else}}240px{{/if}}; margin-right: 10px; overflow: auto">
                       <nav class="relationships-nav sidenav flexrow" data-group="relationships">
-                        <ul style="list-style-type: none; padding: 0; margin: 0;">
+                        <ul class="tabs" style="list-style-type: none; padding: 0; margin: 0;">
                           {{#each extra.relationships}}
-                            <li data-tab="{{this.id}}" style="padding: 5px 0 5px 0; cursor: pointer;">
+                            <li class="{{#if this.selected}}active{{/if}}" data-action="tab" data-group="relationships" data-tab="{{this.id}}" style="padding: 5px 0 5px 0; cursor: pointer;">
                               {{#if ../isGM}}
-                                <i class="fa-solid fa-trash fa-xs color-grey-light delete-relationship" style="cursor: pointer; vertical-align: middle; margin-right: 3px"
+                                <i class="fa-solid fa-trash fa-xs color-grey-light" data-action="deleteRelationship" style="cursor: pointer; vertical-align: middle; margin-right: 3px"
                                   title="{{localize "TA.Action.Delete"}}" data-id="{{this.id}}">
                                 </i>
                               {{/if}}
@@ -506,7 +500,7 @@
 
                   <div class="relationships-content flexrow" style="height: 280px; overflow-y: auto">
                     {{#each extra.relationships}}
-                      <div class="tab" data-group="relationships" data-tab="{{this.id}}" style="padding: 3px 3px 3px 10px">
+                      <div class="tab{{#if this.selected}} active{{/if}}" data-group="relationships" data-tab="{{this.id}}" style="padding: 3px 3px 3px 10px">
                         <div style="display: grid; grid-template-columns: auto 30px; grid-gap: 5px; font-size: 1.1em">
                           <input name="system.reality.relationships.{{this.id}}.name" type="text"
                             value="{{this.name}}" placeholder="Relationship Name" style="font-family: 'Articulat CF Bold'"
@@ -531,11 +525,10 @@
                           <div style="display: inline-block; vertical-align: middle">
                             {{#if (eq this.type "relationship")}}
                               {{#if ../isGM}}
-                                <i class="showBystander fa-solid fa-user fa-lg color-yellow"
+                                <i data-action="showBystander" class="fa-solid fa-user fa-lg color-yellow"
                                   title="{{localize "TA.Agent.ConnectionBystander"}}"
                                   style="cursor: pointer; margin-right: 6px"
                                   data-relationship="{{this.id}}"
-                                  data-bystander="{{this.bystanderId}}"
                                 ></i>
                               {{/if}}
                               <label style="margin-right: 0">{{localize "TA.Agent.ConnectionPlayedBy"}}</label>
@@ -564,7 +557,7 @@
                             {{#if this.hasBenefit}}
                               <div>
                                 <fieldset class="agency" style="border-color: #C0C0C0">
-                                  <legend class="connectionBonusAction {{#if this.active}}context-clickable{{else}}context-reality{{/if}}" data-id="{{this.id}}">
+                                  <legend class="{{#if this.active}}context-clickable{{else}}context-reality{{/if}}" {{#if this.active}}data-action="connectionBonus"{{/if}} data-id="{{this.id}}">
                                     {{this.bonusName}}
                                   </legend>
                                   <div style="padding: 0px 5px; height: 95px; overflow: auto">
@@ -620,20 +613,20 @@
       **************************************************************************************************************
       //-->
 
-      <div class="tab" data-group="primary" data-tab="competency" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
+      <div class="tab {{#if (eq tabs.primary "competency")}}active{{/if}}" data-group="primary" data-tab="competency" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
         <div style='display: grid; grid-template-rows: auto auto'>
           <div>
             <fieldset class="agency" style="height: 429px">
               <legend class="context-competency">{{localize "TA.Agent.Requisitions"}}</legend>
               <div style="padding: 5px">
                 <div style="display: grid; grid-template-columns: 200px auto;">
-                  <div style="width: 200px; border-right: 1px solid lightgrey; margin-right: 10px; height: 400px; overflow: auto">
+                  <div class="requisition-list" style="width: 200px; border-right: 1px solid lightgrey; margin-right: 10px; height: 400px; overflow: auto">
                     <nav class="requisition-nav sidenav flexrow" data-group="requisition">
-                      <ul style="list-style-type: none; padding: 0; margin: 0">
+                      <ul class="tabs" style="list-style-type: none; padding: 0; margin: 0">
                         {{#each extra.requisitions}}
-                          <li data-tab="{{this.id}}" style="padding: 5px 0 5px 0; cursor: pointer;">
+                          <li class="{{#if this.selected}}active{{/if}}" data-action="tab" data-group="requisition" data-tab="{{this.id}}" style="padding: 5px 0 5px 0; cursor: pointer;">
                             {{#if ../isGM}}
-                              <i class="fa-solid fa-trash fa-xs color-grey-light delete-requisition" style="cursor: pointer; vertical-align: middle; margin-right: 3px"
+                              <i class="fa-solid fa-trash fa-xs color-grey-light" data-action="deleteRequisition" style="cursor: pointer; vertical-align: middle; margin-right: 3px"
                                 title="{{localize "TA.Action.Delete"}}" data-id="{{this.id}}">
                               </i>
                             {{/if}}
@@ -646,7 +639,7 @@
 
                   <div class="requisition-content flexrow" style="height: 390px; padding-left: 10px; overflow-y: auto">
                     {{#each extra.requisitions}}
-                      <div class="tab" data-group="requisition" data-tab="{{this.id}}">
+                      <div class="tab{{#if this.selected}} active{{/if}}" data-group="requisition" data-tab="{{this.id}}">
                         <div class="articulat-bold" style="font-size: 1.1em">
                           {{this.name}}
                         </div>
@@ -699,15 +692,11 @@
       **************************************************************************************************************
       //-->
 
-      <div class="tab notes" data-group="primary" data-tab="notes" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
+      <div class="tab notes {{#if (eq tabs.primary "notes")}}active{{/if}}" data-group="primary" data-tab="notes" style='font-family: "Articulat CF Normal"; font-size: 10pt'>
         <div class="articulat" style="height: 467px; width: 100%;">
-          {{editor
-          system.notes
-          target="system.notes"
-          engine="prosemirror"
-          button=true
-          editable=true
-          }}
+          <prose-mirror name="system.notes" value="{{system.notes}}" data-document-uuid="{{actor.uuid}}" toggled>
+            {{{enrichedNotes}}}
+          </prose-mirror>
         </div>
         <div>
           <fieldset class="agency" style="height: 86px">
@@ -726,7 +715,7 @@
       **************************************************************************************************************
       //-->
 
-      <div class="tab" data-group="primary" data-tab="agency" style='font-family: "Articulat CF Normal"; font-size: 10pt;'>
+      <div class="tab {{#if (eq tabs.primary "agency")}}active{{/if}}" data-group="primary" data-tab="agency" style='font-family: "Articulat CF Normal"; font-size: 10pt;'>
         <div style="display: grid; grid-template-columns: 200px auto; gap: 0 10px">
           <div>
             <fieldset class="agency">
@@ -790,7 +779,7 @@
             <fieldset class="agency">
               <legend class="context-agency">
                 {{localize "TA.Playwall"}}
-                <span id="togglePlaywallLock" style="margin-left: 6px; cursor: pointer">
+                <span data-action="togglePlaywallLock" style="margin-left: 6px; cursor: pointer">
                   {{#if system.achievementsLocked}}
                     <i class="fa-solid fa-lock fa-sm" style="vertical-align: middle"></i>
                   {{else}}
@@ -802,9 +791,9 @@
               <div style="height: 100px; display: grid; grid-template-columns: 90px auto; gap: 8px 6px; margin-top: 5px">
                 <div class="articulat-bold color-blue">{{localize "TYPES.Item.Anomaly"}}</div>
                 {{#if system.achievementsLocked}}
-                  <div class="gotoPlaywall" style="margin: 0 0 2px 3px">
+                  <div style="margin: 0 0 2px 3px">
                     {{#each system.achievements.anomaly}}
-                      <span class="playwallLink" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
+                      <span class="playwallLink" data-action="gotoPlaywall" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
                     {{/each}}
                   </div>
                 {{else}}
@@ -817,9 +806,9 @@
 
                 <div class="articulat-bold color-yellow">{{localize "TYPES.Item.Reality"}}</div>
                 {{#if system.achievementsLocked}}
-                  <div class="gotoPlaywall" style="margin: 0 0 2px 3px">
+                  <div style="margin: 0 0 2px 3px">
                     {{#each system.achievements.reality}}
-                      <span class="playwallLink" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
+                      <span class="playwallLink" data-action="gotoPlaywall" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
                     {{/each}}
                   </div>
                 {{else}}
@@ -832,9 +821,9 @@
 
                 <div class="articulat-bold color-red">{{localize "TYPES.Item.Competency"}}</div>
                 {{#if system.achievementsLocked}}
-                  <div class="gotoPlaywall" style="margin: 0 0 3px 3px">
+                  <div style="margin: 0 0 3px 3px">
                     {{#each system.achievements.competency}}
-                      <span class="playwallLink" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
+                      <span class="playwallLink" data-action="gotoPlaywall" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
                     {{/each}}
                   </div>
                 {{else}}
@@ -847,9 +836,9 @@
 
                 <div class="articulat-bold">{{localize "TA.Other"}}</div>
                 {{#if system.achievementsLocked}}
-                  <div class="gotoPlaywall" style="margin: 0 0 2px 3px">
+                  <div style="margin: 0 0 2px 3px">
                     {{#each system.achievements.other}}
-                      <span class="playwallLink" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
+                      <span class="playwallLink" data-action="gotoPlaywall" data-playwall="{{@key}}">{{@key}}</span>{{#unless @last}}, {{/unless}}
                     {{/each}}
                   </div>
                 {{else}}
@@ -868,16 +857,12 @@
           <fieldset class="agency">
             <legend class="context-agency">{{localize "TA.Notes"}}</legend>
             <div class="articulat" style="height: 397px; width: 100%;">
-              {{editor
-              system.gmNotes
-              target="system.gmNotes"
-              engine="prosemirror"
-              button=true
-              editable=true
-              }}
+              <prose-mirror name="system.gmNotes" value="{{system.gmNotes}}" data-document-uuid="{{actor.uuid}}" toggled>
+                {{{enrichedGMNotes}}}
+              </prose-mirror>
             </div>
           </fieldset>
         </div>
       </div>
   </div>
-</form>
+</div>
